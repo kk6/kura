@@ -52,7 +52,7 @@ TLC の出力は `.claude/tmp/tla/out/board-save/<cfg 名>.txt` に残る。部�
 
 `DRIFT` は、`saveQueue.ts` の空白を詰めた中身が `coverage.tsv` の指紋と違うことを示す。
 
-**同期したコミット：`1ffa469`**（`cc8cf25` から、`saveQueue.ts` は変わっていない。BoardApp に、キューを通らずにボードを書き換える道が2つ増えた。一覧からのドロップ（`dropImages`。FR-713）は `queue.flush()` を待ってから `drop_on_board` を呼び、まとめの置き換え（`board-replaced`。FR-610）は Rust が `windows::settle` で保存を待ってから配置を置き換える。どちらも間の編集を `revealing` か `held` で止める。キューの使い方は `flush()` の呼び出しが1つ増えただけなので、モデルは変えず、TLC と6つの故障モデルで確かめた。その前の同期は `cc8cf25`）
+**同期したコミット：`dad4985`**（`1ffa469` から、`saveQueue.ts` は変わっていない。BoardApp に整列（`align`。FR-709）と隠すモード（`hide-mode`。FR-513）が増えた。整列は移動と同じ `reshape` → `apply` → `commit` → `push` を通り、隠すモードは描き方だけを変えて保存のキューを使わない。`flush()` と `clear()` の呼び方は変わらないので、モデルは変えず、TLC と6つの故障モデルで確かめた。その前の同期は `1ffa469`：`cc8cf25` から、`saveQueue.ts` は変わっていない。BoardApp に、キューを通らずにボードを書き換える道が2つ増えた。一覧からのドロップ（`dropImages`。FR-713）は `queue.flush()` を待ってから `drop_on_board` を呼び、まとめの置き換え（`board-replaced`。FR-610）は Rust が `windows::settle` で保存を待ってから配置を置き換える。どちらも間の編集を `revealing` か `held` で止める。キューの使い方は `flush()` の呼び出しが1つ増えただけなので、モデルは変えず、TLC と6つの故障モデルで確かめた。その前の同期は `cc8cf25`）
 
 1. `git diff <同期したコミット> -- src/board/saveQueue.ts src/board/BoardApp.tsx` で、変わった所を読む。
 2. 下の「モデルとコードの対応」のどの行が変わったかを見る。対応する行がなければ、モデルは変えない。手順が変わったら（`await` の位置、`running` を null にする所、`pending` の扱い、`flush()` の判定）、`BoardSaveQueue.tla` のアクションをコードと同じに直す。
