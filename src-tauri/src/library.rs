@@ -532,6 +532,36 @@ mod tests {
     }
 
     #[test]
+    fn 移行は末尾に足すだけで既存の版のsqlは変わらない() {
+        const PINNED: &[&str] = &[
+            "f4e1e481178b0b61b51902a5bd645be317625d1c62cfad454e4073b9e27d2511",
+            "350ae3ee2d96b128e5cb4742447bd075d30fe951afa2a2753706a1e2f562b8fe",
+            "cb0e03df426f25cccc05b179f4d6ecf2b88c049e31c3cdc98c2feaae72ef9a94",
+            "e1ee4cc714688ce5b0c7b3e739cad4342fcdb06bc53ccea4f6efd982f2444c29",
+            "ddd8acfecc52e31204487fcee27d1f82e28ef7640fdf810a646ade5c72080fda",
+            "4fa3633e959c7a3ef030b2746c7a14a7e4f433d4014fbe110102f2eaaa6d20a1",
+            "d3b8db0be494018d232341a9fc417b28b789dee67b8840f04cfa61b358b92a2c",
+            "6e532aba493c4dc28b77f86ead64bc2d08313eaaea395412dcec38db9a3fb50f",
+            "8944bf4ecea3edb13610e0a43a9f377041c71c5b5005c795d5bd801fed319dec",
+            "93c72e13efd8b1ff20fdd09b5731c574e513b789e0dde710ae86b010e33a99de",
+            "38cb63edd38c68d2a4b3c94fc7e4dfa5b2130f97f6c855e0c0ab54d63c00595a",
+            "b65d439f6963fa931a6435bbab4ebd1c7ceb2009bbb67e57da8a668c80c6257f",
+            "9a505eb6c9279f38a2bcb26ede3a8e114e5e6fa823fb89e095416bfd28bdf67b",
+        ];
+        let hashes: Vec<String> = MIGRATIONS
+            .iter()
+            .map(|sql| crate::import::sha256(sql.as_bytes()))
+            .collect();
+
+        assert!(hashes.len() >= PINNED.len());
+        assert_eq!(
+            &hashes[..PINNED.len()],
+            PINNED,
+            "既存の移行を書き換えず、MIGRATIONS の末尾に新しい版を足す"
+        );
+    }
+
+    #[test]
     fn 空のフォルダにライブラリを作ると管理フォルダとdbと未分類ができる() {
         let dir = tempfile::tempdir().unwrap();
         let lib = create(dir.path()).unwrap();
