@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import ConfirmDialog from '../ConfirmDialog'
 import { Icon, ICONS } from '../icons'
 import { useFlush } from '../flush'
@@ -216,17 +216,17 @@ export default function BoardApp() {
   async function revealAfterAdd() {
     revealing.current++
     try {
-      await revealRef.current((await reload()).session)
+      await reveal((await reload()).session)
     } catch (e) {
       setError(String(e))
     } finally {
       revealing.current--
     }
   }
-  const revealRef = useRef(reveal)
-  revealRef.current = reveal
-
-  useEffect(() => {
+  const onReveal = useEffectEvent(() => revealAfterAdd())
+  const onImagesChanged = useEffectEvent(() => refresh().catch((e) => setError(String(e))))
+  const onReplaced = useEffectEvent((replaced: { from: number; to: Source }[]) => replace(replaced))
+  const load = useEffectEvent(() => {
     reload()
       .then(async (list) => {
         if (await reveal(list.session, true)) return
@@ -242,15 +242,17 @@ export default function BoardApp() {
       setDisplay(applied.current)
       setHideMode(hide_mode)
     })
+  })
+  useEffect(() => {
+    load()
     const unlisten = [
-      getCurrentWindow().listen('board-reveal', () => revealAfterAdd()),
+      getCurrentWindow().listen('board-reveal', () => onReveal()),
       getCurrentWindow().listen('release', () => (held.current = false)),
-      getCurrentWindow().listen('images-changed', () => refreshRef.current().catch((e) => setError(String(e)))),
-      getCurrentWindow().listen<{ from: number; to: Source }[]>('board-replaced', (e) => replaceRef.current(e.payload)),
+      getCurrentWindow().listen('images-changed', () => onImagesChanged()),
+      getCurrentWindow().listen<{ from: number; to: Source }[]>('board-replaced', (e) => onReplaced(e.payload)),
       getCurrentWindow().listen<boolean>('hide-mode', (e) => setHideMode(e.payload)),
     ]
     return () => unlisten.forEach((p) => p.then((f) => f()))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const items = view.kind === 'board' ? view.board.board.items : null
@@ -279,8 +281,6 @@ export default function BoardApp() {
     )
     setPaths((p) => ({ ...p, ...located }))
   }
-  const refreshRef = useRef(refresh)
-  refreshRef.current = refresh
 
   async function replace(replaced: { from: number; to: Source }[]) {
     const v = latest.current
@@ -301,8 +301,6 @@ export default function BoardApp() {
       revealing.current--
     }
   }
-  const replaceRef = useRef(replace)
-  replaceRef.current = replace
 
   function put({ edit, board }: EditingBoard, items: Item[]) {
     setView({ kind: 'board', board: { edit, board: { ...board, items } } })

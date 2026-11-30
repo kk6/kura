@@ -1,5 +1,5 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { CategorySelect } from './Classify'
 import type { Category, Detail, Image, Tag } from './galleryTypes'
 import { defaultKeep, unionTags } from './merge'
@@ -38,7 +38,7 @@ export default function MergeDialog({
     setKeep(id)
     setCategory(images.find((i) => i.id === id)!.category_id)
   }
-  useEffect(() => {
+  const chooseDefault = useEffectEvent(() => {
     Promise.all(
       images.map((i) =>
         invoke<Detail>('image_detail', { id: i.id }).then(
@@ -47,8 +47,8 @@ export default function MergeDialog({
         ),
       ),
     ).then((sizes) => choose(defaultKeep(images.map((i, n) => ({ ...i, file_size: sizes[n] })))))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  })
+  useEffect(() => chooseDefault(), [])
 
   const kept = images.find((i) => i.id === keep)
   const names = new Map(tags.map((t) => [t.id, t.name]))

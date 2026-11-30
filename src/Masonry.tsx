@@ -1,6 +1,6 @@
 import { Icon, ICONS } from './icons'
 import { convertFileSrc } from '@tauri-apps/api/core'
-import { type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Image } from './galleryTypes'
 import { type Arrow, layout, neighbor, visible, within } from './layout'
 import { enclose, type Selection } from './selection'
@@ -71,10 +71,10 @@ export default function Masonry({
     return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
+  const restoreScroll = useEffectEvent(() => {
     ref.current!.scrollTop = scrollTo ?? 0
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollKey])
+  })
+  useEffect(() => restoreScroll(), [scrollKey])
 
   const { width, height, gap, header } = viewport
   const starts = useMemo(() => sections?.map((s) => s.start), [sections])
