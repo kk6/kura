@@ -111,6 +111,11 @@ export default function Canvas({
   const ref = useRef<HTMLElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [gesture, setGesture] = useState<Gesture | null>(null)
+  const current = useRef<Gesture | null>(null)
+  const track = (g: Gesture | null) => {
+    current.current = g
+    setGesture(g)
+  }
   const [space, setSpace] = useState(false)
   const [cropping, setCropping] = useState<number | null>(null)
   const pointer = useRef<Point | null>(null)
@@ -220,22 +225,22 @@ export default function Canvas({
   const editable = one?.source.status === 'available' && !veiled(one) ? one : null
   if (cropping !== null && editable?.id !== cropping) setCropping(null)
 
-  function live(item: Item): Geometry {
+  function live(item: Item, now = gesture): Geometry {
     const g = item.id === cropping ? { ...item.geometry, crop: null } : item.geometry
-    if (!gesture || !selected.has(item.id)) return g
-    if (gesture.kind === 'rotate') return turned(g, gesture.rotation)
-    if (gesture.kind === 'move')
+    if (!now || !selected.has(item.id)) return g
+    if (now.kind === 'rotate') return turned(g, now.rotation)
+    if (now.kind === 'move')
       return {
         ...g,
-        x: g.x + (gesture.to.x - gesture.start.x) / viewport.scale,
-        y: g.y + (gesture.to.y - gesture.start.y) / viewport.scale,
+        x: g.x + (now.to.x - now.start.x) / viewport.scale,
+        y: g.y + (now.to.y - now.start.y) / viewport.scale,
       }
-    if (gesture.kind === 'resize') return scaleAbout(g, anchorOf(gesture.box, gesture.corner), gesture.factor)
+    if (now.kind === 'resize') return scaleAbout(g, anchorOf(now.box, now.corner), now.factor)
     return g
   }
 
   function down(e: React.PointerEvent<HTMLElement>) {
-    if (gesture || locked()) return
+    if (current.current || locked()) return
     // control＋クリックは右クリックとして届く。メニューを出すだけにして、選択をまとめ直したり動かしたりしない
     if (e.ctrlKey && e.button === 0) return
     const pan = e.button === 1 || (e.button === 0 && space)
@@ -244,7 +249,7 @@ export default function Canvas({
     const base = { pointer: e.pointerId, start: local(e) }
     const begin = (g: Gesture) => {
       e.currentTarget.setPointerCapture(e.pointerId)
-      setGesture(g)
+      track(g)
     }
     if (pan) return begin({ ...base, kind: 'pan', from: viewport })
     if (cropping !== null) return begin({ ...base, kind: 'crop', to: base.start })
@@ -276,6 +281,7 @@ export default function Canvas({
   function move(e: React.PointerEvent<HTMLElement>) {
     const at = local(e)
     pointer.current = at
+    const gesture = current.current
     if (gesture?.pointer !== e.pointerId) return
     const dx = at.x - gesture.start.x
     const dy = at.y - gesture.start.y
@@ -284,16 +290,16 @@ export default function Canvas({
       onViewport(() => ({ ...from, x: from.x - dx / from.scale, y: from.y - dy / from.scale }))
     } else if (gesture.kind === 'rotate') {
       const to = one!.geometry.rotation + angleOf(gesture.about, toBoard(viewport, size, at)) - gesture.from
-      setGesture({ ...gesture, rotation: e.shiftKey ? snap(to) : to })
+      track({ ...gesture, rotation: e.shiftKey ? snap(to) : to })
     } else if (gesture.kind === 'resize') {
       const longer = Math.max(gesture.box.right - gesture.box.left, gesture.box.bottom - gesture.box.top)
       const min = MIN_SIDE / (longer * viewport.scale)
-      setGesture({
+      track({
         ...gesture,
         factor: resizeFactor(gesture.box, gesture.corner, toBoard(viewport, size, at), Math.min(min, 1)),
       })
     } else if (gesture.to !== gesture.start || Math.hypot(dx, dy) >= DRAG_START) {
-      setGesture({ ...gesture, to: at })
+      track({ ...gesture, to: at })
       if (gesture.kind === 'marquee') {
         const a = toBoard(viewport, size, gesture.start)
         const b = toBoard(viewport, size, at)
@@ -310,25 +316,26 @@ export default function Canvas({
   }
 
   function up(e: React.PointerEvent<HTMLElement>, cancelled = false) {
+    const gesture = current.current
     if (gesture?.pointer !== e.pointerId) return
-    setGesture(null)
+    track(null)
     if (cancelled) return
     if (gesture.kind === 'crop') {
       setCropping(null)
-      const crop = gesture.to !== gesture.start && one ? cropTo(one, gesture.start, gesture.to) : null
+      const crop = gesture.to !== gesture.start && one ? cropTo(one, gesture.start, gesture.to, gesture) : null
       if (crop) onGeometry(new Map([[one!.id, { ...one!.geometry, crop }]]))
       return
     }
     const changed =
       (gesture.kind === 'move' && gesture.to !== gesture.start) ||
       (gesture.kind === 'resize' && gesture.factor !== 1) ||
-      (gesture.kind === 'rotate' && live(one!).rotation !== one!.geometry.rotation)
-    if (changed) onGeometry(new Map(chosen.map((i) => [i.id, live(i)])))
+      (gesture.kind === 'rotate' && live(one!, gesture).rotation !== one!.geometry.rotation)
+    if (changed) onGeometry(new Map(chosen.map((i) => [i.id, live(i, gesture)])))
     else if (gesture.kind === 'move' && gesture.collapse !== null) onSelect([gesture.collapse])
   }
 
-  const cropTo = (item: Item, a: Point, b: Point) =>
-    cropOf(live(item), toBoard(viewport, size, a), toBoard(viewport, size, b))
+  const cropTo = (item: Item, a: Point, b: Point, now = gesture) =>
+    cropOf(live(item, now), toBoard(viewport, size, a), toBoard(viewport, size, b))
 
   function context(e: React.MouseEvent) {
     const hit = (e.target as Element).closest<HTMLElement>('[data-id]')
@@ -352,7 +359,7 @@ export default function Canvas({
     }
   }
 
-  const frame = cropping === null ? bounds(chosen.map(live)) : null
+  const frame = cropping === null ? bounds(chosen.map((i) => live(i))) : null
   const frameAt = frame && toScreen(frame.left, frame.top)
   const preview =
     gesture?.kind === 'crop' && gesture.to !== gesture.start && one ? cropTo(one, gesture.start, gesture.to) : null

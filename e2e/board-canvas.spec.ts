@@ -311,3 +311,30 @@ test('キャンバスの大きさの通知が遅れても、開いた直後か�
   await expect(items).toHaveCount(2)
   expect((await box(items.nth(0))).x).toBeCloseTo(shown.x, 0)
 })
+
+test('描き直す前にポインターを動かして離しても、動かした分だけ配置を移す', async ({ page }) => {
+  const { items } = await boardWith(page, 1)
+  await items.nth(0).click()
+  const before = (await stored(page)).items[0].geometry
+  const from = center(await box(items.nth(0)))
+  await items.nth(0).evaluate((img, { x, y }) => {
+    const main = img.closest('main')!
+    main.setPointerCapture = () => {}
+    const fire = (type: string, dx: number) =>
+      img.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 1,
+          isPrimary: true,
+          button: 0,
+          clientX: x + dx,
+          clientY: y,
+        }),
+      )
+    fire('pointerdown', 0)
+    fire('pointermove', 30)
+    fire('pointermove', 60)
+    fire('pointerup', 60)
+  }, from)
+  await expect.poll(async () => (await stored(page)).items[0].geometry.x).toBeGreaterThan(before.x)
+})
