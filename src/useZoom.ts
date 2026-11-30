@@ -1,4 +1,11 @@
-import { type MouseEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react'
+import {
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react'
 import { FIT, panView, type Size, type View, zoomViewAt } from './zoomView'
 
 export const ZOOM_STEP = 1.25
@@ -18,8 +25,7 @@ export function useZoom(zoomed: ({ id: number } & Size) | null) {
     setZoomView((z) => ({ id, view: edit(z?.id === id ? z.view : FIT, { width, height }, frame) }))
   }
   const zoomBy = (factor: number) => changeView((v, i, f) => zoomViewAt(v, i, f, { x: 0, y: 0 }, factor))
-  const changeViewRef = useRef(changeView)
-  changeViewRef.current = changeView
+  const changeLatest = useEffectEvent(changeView)
 
   const zoomOpen = zoomed !== null
   useEffect(() => {
@@ -44,8 +50,8 @@ export function useZoom(zoomed: ({ id: number } & Size) | null) {
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       const at = fromCenter(e.clientX, e.clientY)
-      if (e.ctrlKey) changeViewRef.current((v, i, f) => zoomViewAt(v, i, f, at, Math.exp(-e.deltaY * PINCH_ZOOM)))
-      else changeViewRef.current((v, i, f) => panView(v, i, f, -e.deltaX, -e.deltaY))
+      if (e.ctrlKey) changeLatest((v, i, f) => zoomViewAt(v, i, f, at, Math.exp(-e.deltaY * PINCH_ZOOM)))
+      else changeLatest((v, i, f) => panView(v, i, f, -e.deltaX, -e.deltaY))
     }
     // scale はピンチを始めてからの倍率なので、前の値との比を使う
     let last = 1
@@ -56,7 +62,7 @@ export function useZoom(zoomed: ({ id: number } & Size) | null) {
       const at = fromCenter(g.clientX, g.clientY)
       const factor = g.scale / last
       last = g.scale
-      changeViewRef.current((v, i, f) => zoomViewAt(v, i, f, at, factor))
+      changeLatest((v, i, f) => zoomViewAt(v, i, f, at, factor))
     }
     el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('gesturestart', pinch)
@@ -80,7 +86,7 @@ export function useZoom(zoomed: ({ id: number } & Size) | null) {
       p.moved = true
       p.x = e.clientX
       p.y = e.clientY
-      changeViewRef.current((v, i, f) => panView(v, i, f, dx, dy))
+      changeLatest((v, i, f) => panView(v, i, f, dx, dy))
     }
     const up = () => setPanning(false)
     window.addEventListener('pointermove', move)

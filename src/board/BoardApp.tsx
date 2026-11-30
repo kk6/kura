@@ -161,11 +161,13 @@ export default function BoardApp() {
   useEffect(() => () => clearTimeout(viewTimer.current), [])
   const summary = boards.find((b) => b.id === current?.id)
 
-  async function reload() {
-    const list = await invoke<Boards>('list_boards')
+  function loaded(list: Boards) {
     setSession(list.session)
     setBoards(list.boards)
     return list
+  }
+  async function reload() {
+    return loaded(await invoke<Boards>('list_boards'))
   }
 
   function show(board: EditingBoard, added: number[] = []) {
@@ -227,7 +229,8 @@ export default function BoardApp() {
   const onImagesChanged = useEffectEvent(() => refresh().catch((e) => setError(String(e))))
   const onReplaced = useEffectEvent((replaced: { from: number; to: Source }[]) => replace(replaced))
   const load = useEffectEvent(() => {
-    reload()
+    invoke<Boards>('list_boards')
+      .then(loaded)
       .then(async (list) => {
         if (await reveal(list.session, true)) return
         if (list.last_board_id !== null && (await open(list.last_board_id, list.session))) return

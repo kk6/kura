@@ -1,5 +1,5 @@
 import { convertFileSrc } from '@tauri-apps/api/core'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useContextMenu } from '../contextMenu'
 import { Icon, ICONS } from '../icons'
 import {
@@ -114,7 +114,7 @@ export default function Canvas({
   const [space, setSpace] = useState(false)
   const [cropping, setCropping] = useState<number | null>(null)
   const pointer = useRef<Point | null>(null)
-  const menu = useContextMenu()
+  const { at: menuAt, setAt: setMenuAt, ref: menuRef } = useContextMenu()
 
   useLayoutEffect(() => {
     const el = ref.current!
@@ -172,32 +172,30 @@ export default function Canvas({
     }
   }, [size, locked, onViewport])
 
-  const keys = useRef({ board, selected, gesture, cropping, locked, onSelect, onRemove, onUndo, onRedo })
-  keys.current = { board, selected, gesture, cropping, locked, onSelect, onRemove, onUndo, onRedo }
-  useEffect(() => {
-    const outside = (e: KeyboardEvent) =>
+  const keyDown = useEffectEvent((e: KeyboardEvent) => {
+    const outside =
       (e.target instanceof Element && e.target.closest(NOT_CANVAS) !== null) ||
       document.querySelector('dialog[open], :popover-open') !== null
-    const down = (e: KeyboardEvent) => {
-      if (outside(e)) return
-      const k = keys.current
-      if (e.key === 'Escape' && k.cropping !== null && !k.gesture) return setCropping(null)
-      const select = e.key === 'a' && e.metaKey && !e.shiftKey && !e.altKey
-      // ⇧ を押していると、キーの文字は大文字で届くことがある
-      const undo = e.key.toLowerCase() === 'z' && e.metaKey && !e.altKey
-      // Mac の delete キーは Backspace として届く
-      const remove = e.key === 'Delete' || e.key === 'Backspace'
-      if (e.code !== 'Space' && !select && !undo && !remove) return
-      // 何もしないと、Space はスクロール、Backspace は前のページへ戻る操作になり、⌘A と ⌘Z はメニューの項目から
-      // もう一度届く（src/editMenu.ts）。編集を受け付けない間も止める
-      e.preventDefault()
-      if (e.code === 'Space') setSpace(true)
-      else if (k.locked()) return
-      else if (select) k.onSelect(k.board.items.map((i) => i.id))
-      else if (undo) {
-        if (!k.gesture) (e.shiftKey ? k.onRedo : k.onUndo)()
-      } else if (k.selected.size) k.onRemove()
-    }
+    if (outside) return
+    if (e.key === 'Escape' && cropping !== null && !gesture) return setCropping(null)
+    const select = e.key === 'a' && e.metaKey && !e.shiftKey && !e.altKey
+    // ⇧ を押していると、キーの文字は大文字で届くことがある
+    const undo = e.key.toLowerCase() === 'z' && e.metaKey && !e.altKey
+    // Mac の delete キーは Backspace として届く
+    const remove = e.key === 'Delete' || e.key === 'Backspace'
+    if (e.code !== 'Space' && !select && !undo && !remove) return
+    // 何もしないと、Space はスクロール、Backspace は前のページへ戻る操作になり、⌘A と ⌘Z はメニューの項目から
+    // もう一度届く（src/editMenu.ts）。編集を受け付けない間も止める
+    e.preventDefault()
+    if (e.code === 'Space') setSpace(true)
+    else if (locked()) return
+    else if (select) onSelect(board.items.map((i) => i.id))
+    else if (undo) {
+      if (!gesture) (e.shiftKey ? onRedo : onUndo)()
+    } else if (selected.size) onRemove()
+  })
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => keyDown(e)
     const up = (e: KeyboardEvent) => e.code === 'Space' && setSpace(false)
     // ほかのウィンドウで Space を離すと keyup が届かない
     const blur = () => setSpace(false)
@@ -220,9 +218,7 @@ export default function Canvas({
   const one = chosen.length === 1 ? chosen[0] : null
   const veiled = (item: Item) => hideMode && item.source.hidden
   const editable = one?.source.status === 'available' && !veiled(one) ? one : null
-  useEffect(() => {
-    if (cropping !== null && editable?.id !== cropping) setCropping(null)
-  }, [cropping, editable])
+  if (cropping !== null && editable?.id !== cropping) setCropping(null)
 
   function live(item: Item): Geometry {
     const g = item.id === cropping ? { ...item.geometry, crop: null } : item.geometry
@@ -341,7 +337,7 @@ export default function Canvas({
     if (gesture || locked() || cropping !== null) return
     const id = Number(hit.dataset.id)
     if (!selected.has(id)) onSelect([id])
-    menu.setAt({ x: e.clientX, y: e.clientY })
+    setMenuAt({ x: e.clientX, y: e.clientY })
   }
 
   function place(g: Geometry) {
@@ -465,8 +461,8 @@ export default function Canvas({
           />
         )}
       </main>
-      {menu.at && (
-        <div ref={menu.ref} className="menu" role="menu" popover="manual" style={{ top: menu.at.y, left: menu.at.x }}>
+      {menuAt && (
+        <div ref={menuRef} className="menu" role="menu" popover="manual" style={{ top: menuAt.y, left: menuAt.x }}>
           {RESTACKS.map(([to, label]) => (
             <button
               key={to}
@@ -475,7 +471,7 @@ export default function Canvas({
               className="menu__item"
               disabled={!restack(board.items, selected, to)}
               onClick={() => {
-                menu.setAt(null)
+                setMenuAt(null)
                 onRestack(to)
               }}
             >
@@ -488,7 +484,7 @@ export default function Canvas({
             role="menuitem"
             className="menu__item"
             onClick={() => {
-              menu.setAt(null)
+              setMenuAt(null)
               onArrange()
             }}
           >
@@ -506,7 +502,7 @@ export default function Canvas({
                 className="menu__item"
                 disabled={!editable || enabled?.(editable.geometry) === false}
                 onClick={() => {
-                  menu.setAt(null)
+                  setMenuAt(null)
                   if (!editable) return
                   if (to) onGeometry(new Map([[editable.id, to(editable.geometry)]]))
                   else setCropping(editable.id)
@@ -524,7 +520,7 @@ export default function Canvas({
             className="menu__item"
             disabled={!one || one.source.image_id === null || veiled(one)}
             onClick={() => {
-              menu.setAt(null)
+              setMenuAt(null)
               if (one && one.source.image_id !== null && !veiled(one)) onReveal(one.source.image_id)
             }}
           >

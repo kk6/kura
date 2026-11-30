@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 
 type Saver = () => Promise<void>
 const savers = new Set<Saver>()
@@ -12,10 +12,9 @@ export async function flushAll() {
 }
 
 export function useFlush(save: Saver) {
-  const ref = useRef(save)
-  ref.current = save
+  const onSave = useEffectEvent(save)
   useEffect(() => {
-    const saver = () => ref.current()
+    const saver = () => onSave()
     savers.add(saver)
     return () => {
       savers.delete(saver)

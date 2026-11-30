@@ -19,9 +19,7 @@ export default tseslint.config(
       'react-refresh': reactRefresh,
     },
     rules: {
-      // 7.x の recommended は React Compiler の規則も入れるので、5.x の recommended と同じ2つに絞る
-      'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'warn',
+      ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
