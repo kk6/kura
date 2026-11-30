@@ -60,15 +60,19 @@ test('詳細パネルでタグやメモを変えても一覧のスクロール�
   const scrolled = () => list.evaluate((el) => el.scrollTop)
   await expect.poll(scrolled).toBe(3000)
 
-  const at = await list.evaluate((el) => {
-    const box = el.getBoundingClientRect()
-    const img = Array.from(el.querySelectorAll('img')).find((i) => {
-      const r = i.getBoundingClientRect()
-      return r.top > box.top + 100 && r.bottom < box.bottom - 100
-    })!
-    const r = img.getBoundingClientRect()
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-  })
+  const middle = () =>
+    list.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const img = Array.from(el.querySelectorAll('img')).find((i) => {
+        const r = i.getBoundingClientRect()
+        return r.top > box.top + 100 && r.bottom < box.bottom - 100
+      })
+      if (!img) return null
+      const r = img.getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    })
+  await expect.poll(middle).not.toBeNull()
+  const at = (await middle())!
   await page.mouse.click(at.x, at.y)
   await expect(detail.getByRole('heading')).not.toHaveText(/枚を選んでいます/)
 
