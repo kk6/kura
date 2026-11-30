@@ -9,18 +9,13 @@ use crate::fileops::{self, OnConflict, PendingOp, Request};
 use crate::import::{self, Reason, Skipped};
 use crate::library::{err, Library, DUPLICATES_DIR, UNSUPPORTED_DIR};
 
-/// 対応していない形式のファイルを `_未対応ファイル/` へ移す操作（FR-108）の、pending_ops の種類
 pub const SET_ASIDE: &str = "set_aside";
-/// 重複として登録しなかったファイルを `.kura/trash/.duplicates/` へ移す操作（FR-109）の、pending_ops の種類
 pub const TRASH_DUPLICATE: &str = "trash_duplicate";
 
-/// SET_ASIDE と TRASH_DUPLICATE の DB の更新。どちらも DB に行のないファイルを動かすだけなので、何も変えない
 pub fn apply_none(_: &Transaction, _: &PendingOp) -> Result<(), String> {
     Ok(())
 }
 
-/// skipped のうち対応していない形式のファイルを `_未対応ファイル/` へ移し、理由を移した先に書き換える（FR-108）。
-/// 移せなかったファイルはその理由のエラーにする。同名があれば連番を付ける
 pub fn set_aside(lib: &mut Library, skipped: &mut [Skipped]) {
     let dir = Path::new(UNSUPPORTED_DIR);
     for s in skipped.iter_mut() {
@@ -56,27 +51,23 @@ pub fn set_aside(lib: &mut Library, skipped: &mut [Skipped]) {
     }
 }
 
-/// path（絶対パス）を、カテゴリか未分類のフォルダにある、対応していない形式のファイルとして確かめ、ライブラリからの相対パスを返す
 fn movable(lib: &Library, path: &Path) -> Result<PathBuf, String> {
     let rel = inside(lib, path)?;
     let mut head = [0u8; 64];
     let n = fs::File::open(path)
         .and_then(|mut f| f.read(&mut head))
         .map_err(|e| format!("{} を読めません（{e}）", path.display()))?;
-    // 画像として登録できる形式なら DB の行のある画像かもしれないので、動かさない
     if import::supported(&head[..n]).is_some() {
         return Err("画像として登録できる形式です".into());
     }
     Ok(rel)
 }
 
-/// path（絶対パス）が、ライブラリの中のカテゴリか未分類のフォルダにあるファイルなら、ライブラリからの相対パス
 fn inside(lib: &Library, path: &Path) -> Result<PathBuf, String> {
     let bad = || format!("移せない場所のファイルです（{}）", path.display());
     let rel = path.strip_prefix(&lib.root).map_err(|_| bad())?;
     let mut names = vec![];
     for c in rel.components() {
-        // .. と、. で始まる名前（.kura を含む）は差分検出が見ない場所なので受け付けない
         let Component::Normal(n) = c else {
             return Err(bad());
         };
@@ -86,7 +77,6 @@ fn inside(lib: &Library, path: &Path) -> Result<PathBuf, String> {
         }
         names.push(n);
     }
-    // ライブラリの直下と `_未対応ファイル/` の下は、カテゴリでも未分類でもない
     if names.len() < 2 || names[0] == UNSUPPORTED_DIR {
         return Err(bad());
     }
@@ -97,9 +87,6 @@ fn inside(lib: &Library, path: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// 重複として登録しなかったファイル path（絶対パス）を整理する（FR-109）。中身が登録済みの画像 existing と同じことを確かめ、
-/// keep_registered が false なら、先に登録しなかったファイルを除けてから、existing をそのファイルのあったカテゴリへ移す（FR-402 と同じ移し方）。
-/// どちらでも、登録しなかったファイルは DB の行を作らずに `.kura/trash/.duplicates/` へ移す。「ゴミ箱を空にする」で消える
 pub fn tidy(
     lib: &mut Library,
     path: &Path,
@@ -118,7 +105,6 @@ pub fn tidy(
             r.get(0)
         })
         .map_err(err)?;
-    // 差分検出の後に Finder で変えられていれば、同じ画像ではなくなっているので、どちらも動かさない
     for (p, what) in [
         (path.to_path_buf(), "このファイル"),
         (lib.root.join(&kept), "登録済みの画像"),
@@ -157,7 +143,6 @@ pub fn tidy(
     if let Some(category) = target {
         let r = category::assign(lib, &[existing], category)?;
         if let Some(f) = r.failed.into_iter().next() {
-            // 登録しなかったファイルはゴミ箱の下にあり、登録済みの画像は元の場所に残っている。1枚は失われない
             return Err(format!(
                 "登録済みの画像を移せません。画像は元の場所にあります（{}）",
                 f.message
@@ -324,7 +309,6 @@ mod tests {
         assert_eq!(files(&lib, "_未分類"), ["a.mp4"]);
     }
 
-    /// 未分類に登録済みの画像と、ポーズに同じ中身のファイルを置いて差分検出し、登録しなかったファイルのパスと登録済みの画像の id を返す
     fn duplicate(lib: &mut Library) -> (PathBuf, i64) {
         create(lib, None, "ポーズ").unwrap();
         png(lib, "_未分類/a.png", 10);
@@ -348,7 +332,6 @@ mod tests {
         assert_eq!(row(&lib, existing), ("a.png".into(), None));
         assert_eq!(files(&lib, DUPLICATES_DIR), ["a.png"]);
         assert_eq!(pending(&lib), 0);
-        // アプリのゴミ箱の一覧には出ない
         assert!(crate::gallery::trash(&lib).unwrap().is_empty());
     }
 
@@ -366,7 +349,6 @@ mod tests {
         assert_eq!(row(&lib, existing), ("a.png".into(), pose));
         assert_eq!(files(&lib, DUPLICATES_DIR), ["a.png"]);
         assert_eq!(pending(&lib), 0);
-        // 次の差分検出で何も変わらない
         let r = scan(&mut lib).unwrap();
         assert!(r.skipped.is_empty(), "{r:?}");
         assert_eq!((r.added, r.moved, r.missing), (0, 0, 0));

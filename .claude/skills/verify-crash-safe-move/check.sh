@@ -13,7 +13,6 @@ TLA_SHA256=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 JAR="${TLA2TOOLS:-$REPO/.claude/tmp/tla/tla2tools-$TLA_VERSION.jar}"
 OUT="$REPO/.claude/tmp/tla/out"
 
-# 関数の本体の指紋。コメントや文字列の中の波括弧は数えない（fingerprint.py）
 fingerprint() { python3 -I "$HERE/fingerprint.py" "$REPO/$1" "$2"; }
 
 drift() {
@@ -47,7 +46,6 @@ need_jar() {
   fi
 }
 
-# tlc <cfg> : 出力を $OUT/<名前>.txt に残し、結果の行を返す
 tlc() {
   local cfg=$1 name; name=$(basename "$cfg" .cfg)
   mkdir -p "$OUT"

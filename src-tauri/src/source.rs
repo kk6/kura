@@ -10,44 +10,37 @@ use serde::Serialize;
 use crate::import::millis;
 use crate::library::err;
 
-/// ブラウザがダウンロードしたファイルに付ける、ダウンロード元の記録（FR-208）
 const ATTR: &str = "com.apple.metadata:kMDItemWhereFroms";
 
-/// 画像の元URL。どちらかは必ずある
 #[derive(Debug, PartialEq)]
 pub struct Source {
     pub image_url: Option<String>,
     pub page_url: Option<String>,
 }
 
-/// ファイルから読んだダウンロード元の記録。note は、結果の注意に出す文
 #[derive(Debug, Default, PartialEq)]
 pub struct Read {
     pub source: Option<Source>,
     pub note: Option<String>,
 }
 
-/// 取り込みと差分検出の結果に出す、元URLの注意。画像そのものは登録できている
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Note {
     pub path: PathBuf,
     pub message: String,
 }
 
-/// HTTP か HTTPS の URL なら、正規化した文字列を返す。通信はしない
 pub fn valid(url: &str) -> Option<String> {
     let url = tauri::Url::parse(url).ok()?;
     (matches!(url.scheme(), "http" | "https") && url.has_host()).then(|| url.into())
 }
 
-/// 詳細パネルから開く URL。有効な掲載ページURLを優先し、なければ画像URL
 pub fn link(image_url: Option<&str>, page_url: Option<&str>) -> Option<String> {
     page_url
         .and_then(valid)
         .or_else(|| image_url.and_then(valid))
 }
 
-/// Google レンズで探す URL（FR-612）。有効な画像URLがあれば URL での検索、なければ画像を貼り付けるページ
 pub fn lens_url(image_url: Option<&str>) -> String {
     match image_url.and_then(valid) {
         Some(url) => {
@@ -107,7 +100,6 @@ fn slot(items: &[plist::Value], i: usize) -> Slot {
     }
 }
 
-/// 1番目を画像URL、2番目を掲載ページURLとして別々に確かめる。詰めて役割を入れ替えず、3番目からは使わない
 fn interpret(attr: io::Result<Option<Vec<u8>>>) -> Read {
     let note = |message: String| Read {
         source: None,
@@ -118,7 +110,6 @@ fn interpret(attr: io::Result<Option<Vec<u8>>>) -> Read {
         Ok(Some(bytes)) => bytes,
         Err(e) => return note(format!("ダウンロード元の記録を読めません（{e}）")),
     };
-    // binary と XML のどちらの plist も読む
     let Ok(plist::Value::Array(items)) = plist::Value::from_reader(io::Cursor::new(bytes)) else {
         return note("ダウンロード元の記録を解析できません".into());
     };
@@ -161,12 +152,10 @@ fn interpret(attr: io::Result<Option<Vec<u8>>>) -> Read {
     }
 }
 
-/// path のファイルのダウンロード元の記録を読む。失敗しても取り込みを止めないよう、エラーは note で返す
 pub fn read(path: &Path) -> Read {
     interpret(xattr(path))
 }
 
-/// 新しく登録した画像の元URLを保存する
 pub fn save(conn: &Connection, image_id: i64, source: &Source) -> Result<(), String> {
     conn.execute(
         "INSERT INTO image_sources(image_id, image_url, page_url, fetched_at) VALUES (?1, ?2, ?3, ?4)",
@@ -176,7 +165,6 @@ pub fn save(conn: &Connection, image_id: i64, source: &Source) -> Result<(), Str
     Ok(())
 }
 
-/// url を program（アプリでは open）に渡して、既定のブラウザで開く。url は link が返した値だけを渡す
 pub fn open(program: &str, url: &str) -> Result<(), String> {
     let status = std::process::Command::new(program)
         .arg(url)
@@ -203,7 +191,6 @@ pub(crate) mod tests {
             lens_url(Some(IMAGE)),
             "https://lens.google.com/uploadbyurl?url=https%3A%2F%2Fimg.example.com%2Fa.jpg"
         );
-        // クエリと日本語も、url の値の中に収まるように符号化する
         assert_eq!(
             lens_url(Some("https://img.example.com/写真.jpg?a=1&b=2")),
             "https://lens.google.com/uploadbyurl?url=https%3A%2F%2Fimg.example.com%2F%25E5%2586%2599%25E7%259C%259F.jpg%3Fa%3D1%26b%3D2"
@@ -232,7 +219,6 @@ pub(crate) mod tests {
         bytes
     }
 
-    /// path に拡張属性 kMDItemWhereFroms を付ける。ブラウザがダウンロードしたファイルの代わり
     pub(crate) fn set(path: &Path, bytes: &[u8]) {
         let path = CString::new(path.as_os_str().as_bytes()).unwrap();
         let name = CString::new(ATTR).unwrap();
@@ -399,7 +385,6 @@ pub(crate) mod tests {
             read_bytes(&binary(&[IMAGE, PAGE, "https://example.com/third"])),
             both()
         );
-        // 2番目が欠けていても、3番目を掲載ページURLにしない
         let r = read_bytes(&binary(&[IMAGE, "", "https://example.com/third"]));
         assert_eq!(r.source.unwrap().page_url, None);
     }
@@ -419,7 +404,6 @@ pub(crate) mod tests {
 
     #[test]
     fn 開くプログラムが失敗したらエラーを返す() {
-        // ブラウザを開かないよう、何もしないコマンドに差し替える
         assert_eq!(open("/usr/bin/true", PAGE), Ok(()));
         assert!(open("/usr/bin/false", PAGE).is_err());
         assert!(open("/存在しない/open", PAGE).is_err());

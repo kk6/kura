@@ -8,10 +8,8 @@ import photos from 'virtual:docs-photos'
 
 type Handler = (args: Record<string, unknown> | undefined) => unknown
 
-// 先頭は外付けドライブが外れたライブラリ。起動時に開けず、選択画面に「見つかりません」が出る
 const RECENT = ['/Volumes/外付けSSD/参考資料', '/Users/me/Pictures/Kura ライブラリ']
 
-// 新しく作ったライブラリは空、一覧から開いたライブラリは画像入りにする
 let created = false
 
 const openLibrary: Handler = (args) => {
@@ -26,8 +24,6 @@ const createLibrary: Handler = (args) => {
   return args?.path
 }
 
-// 縦長・正方形・横長が混ざる2000枚。乱数の種を固定して、スクリーンショットを毎回同じにする。
-// ?images=20000 で枚数を変えられる（e2e で絞り込みの速さを測るため）
 const SIZES = [
   [320, 480],
   [320, 427],
@@ -38,15 +34,12 @@ const SIZES = [
 ]
 let seed = 1
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-// 見本の写真（npm run docs:screenshots）があれば、最後の4枚をゴミ箱と見つからない画像に回し、残りを一覧に出す
 const COUNT = photos ? photos.length - 4 : Number(new URLSearchParams(location.search).get('images') ?? 2000)
-// カテゴリはフォルダの道筋（「動物/猫」）で見分ける。親が先に来るよう、道筋の短い順に id を振る
 const PHOTO_CATEGORIES = [
   ...new Set(photos?.flatMap((p) => p.category.map((_, i) => p.category.slice(0, i + 1).join('/')))),
 ].sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, 'ja'))
 const IMAGES: Image[] = Array.from({ length: COUNT }, (_, i) => {
   const [width, height] = SIZES[Math.floor(random() * SIZES.length)]
-  // 写真らしいくすんだ色
   const channel = () => Math.floor(120 + random() * 100).toString(16)
   const photo = photos?.[i]
   return {
@@ -59,7 +52,6 @@ const IMAGES: Image[] = Array.from({ length: COUNT }, (_, i) => {
     category_id: photo ? PHOTO_CATEGORIES.indexOf(photo.category.join('/')) + 1 : i % 4 === 0 ? null : (i % 5) + 1,
     rating: i % 6,
     imported_at: 1_700_000_000_000 + ((i * 7919) % 2000) * 60_000,
-    // 1枚目はメモと「あおり」「座り」を持つ。2〜10枚目はタグなし、11枚目からは id で決まるタグを持つ
     memo: i === 0 ? (photo ? '毛並みの流れと\n光の当たり方を見る' : '腕の角度と\n肩の線を見る') : '',
     tags: i === 0 ? [1, 2] : i < 10 ? [] : [1, 2, 3].filter((t) => (i + 1) % (t * 2 + 1) === 0),
     hidden: false,
@@ -115,18 +107,15 @@ const REPORT: Report = {
   ],
 }
 
-// 進み具合を途中で止めて、e2e で取り込み中の表示を確かめられるようにする
 const importPaths: Handler = async () => {
   const total = REPORT.added + REPORT.skipped.length
   await emit('import-progress', { done: 0, total })
   await emit('import-progress', { done: 240, total })
-  // e2e が取り込みの途中の操作を確かめられるように、mock.importDelay で長くできる
   await new Promise((r) => setTimeout(r, Number(sessionStorage.getItem('mock.importDelay') ?? 800)))
   await emit('import-progress', { done: total, total })
   return REPORT
 }
 
-// 1枚目は両方の元URL、3枚目は画像URLだけ、4枚目は開けない値を持つ。ほかは元URLがない
 const SOURCES: Record<number, { image_url: string | null; page_url: string | null; link: string | null }> = {
   1: {
     image_url: 'https://example.com/images/ref_00001.jpg',
@@ -152,13 +141,11 @@ const imageDetail: Handler = (args) => {
   }
 }
 
-// e2e で失敗の表示を確かめるため、3枚目の元URLは開けない
 const openSourceUrl: Handler = (args) => {
   if (args?.id === 3) throw 'exit status: 1'
   console.info(`browser: ${SOURCES[Number(args?.id)]?.link}`)
 }
 
-// src-tauri/src/source.rs の lens_url と同じ URL を開いたことをコンソールに出す。画像URLがなければクリップボードに写す（FR-612）
 const searchGoogle: Handler = (args) => {
   const url = SOURCES[Number(args?.id)]?.image_url
   const image = url && /^https?:\/\//.test(url) ? url : null
@@ -167,7 +154,6 @@ const searchGoogle: Handler = (args) => {
   return !image
 }
 
-// e2e で失敗の表示を確かめるため、「失敗」を含むメモは保存しない
 const setMemo: Handler = (args) => {
   const memo = String(args?.memo)
   if (memo.includes('失敗')) throw 'disk I/O error'
@@ -184,7 +170,6 @@ const setHidden: Handler = (args) => {
   for (const image of [...IMAGES, ...TRASH, ...MISSING]) if (ids.has(image.id)) image.hidden = Boolean(args?.hidden)
 }
 
-// e2e で失敗の表示を確かめるため、ref_00007 は移せない
 const setCategory: Handler = (args) => {
   const category = args?.category as number | null
   if (category !== null && !GALLERY.categories.some((c) => c.id === category))
@@ -202,7 +187,6 @@ const setCategory: Handler = (args) => {
   return out
 }
 
-// src-tauri/src/category.rs の検査と同じ。同名の判定は、本物では実際のフォルダの中身で行う
 const checkCategory = (id: number, parent: number | null, name: string) => {
   if (!name) throw 'カテゴリ名を入力してください'
   if (/[/:]/.test(name)) throw 'カテゴリ名に / と : は使えません'
@@ -236,7 +220,6 @@ const renameCategory: Handler = (args) => {
   c.name = name
 }
 
-// src-tauri/src/tag.rs の reading と同じく、前後の空白を除き、NFKC とひらがなに直す（FR-418）
 const reading = (raw: unknown) =>
   String(raw)
     .trim()
@@ -254,7 +237,6 @@ const moveCategory: Handler = (args) => {
   c.parent_id = parent
 }
 
-// src-tauri/src/category.rs の delete と同じく、移せない画像（ref_00007 は「座り」にある）があればカテゴリを消さない
 const deleteCategory: Handler = (args) => {
   const c = categoryOf(args?.id)
   const ids = subtree(GALLERY.categories, c.id)
@@ -265,8 +247,6 @@ const deleteCategory: Handler = (args) => {
   return { ...out, error: null }
 }
 
-// src-tauri/src/category.rs の merge と同じく、画像を移して子カテゴリを付け替え、統合先に同じ名前の子カテゴリがあれば
-// 中身も統合する。移せない画像（ref_00007 は「座り」にある）があれば、そのカテゴリと親を残す
 const mergeCategory: Handler = (args) => {
   const from = categoryOf(args?.id)
   const into = categoryOf(args?.into)
@@ -302,7 +282,6 @@ const mergeCategory: Handler = (args) => {
   return out
 }
 
-// 画像のファイル名の変更。Rust と同じく、同じフォルダ（カテゴリ）に同名があればエラーにする
 const renameImage: Handler = (args) => {
   const stem = String(args?.stem)
   if (!stem) throw 'ファイル名を入力してください'
@@ -346,7 +325,6 @@ const removeTag: Handler = (args) => {
   for (const i of IMAGES) if ((args?.ids as number[]).includes(i.id)) i.tags = i.tags.filter((t) => t !== args?.tagId)
 }
 
-// タグ管理（FR-408）。src-tauri/src/tag.rs と同じく、ほかのタグと同じ名前にはできない
 const tagOf = (id: unknown) => {
   const t = GALLERY.tags.find((t) => t.id === id)
   if (!t) throw `タグが見つかりません（${id}）`
@@ -380,7 +358,6 @@ const deleteTag: Handler = (args) => {
   GALLERY.tags = GALLERY.tags.filter((t) => t.id !== id)
 }
 
-// スマートフォルダ（FR-510）。本物は DB に残す。開き直し（page.goto）でも残るよう sessionStorage に置く
 type SmartFolder = { id: number; name: string; filter: string }
 const smartFolders = () => JSON.parse(sessionStorage.getItem('mock.smartFolders') ?? '[]') as SmartFolder[]
 const saveSmartFolders = (list: SmartFolder[]) =>
@@ -416,7 +393,6 @@ const deleteSmartFolder: Handler = (args) => {
   saveSmartFolders(smartFolders().filter((f) => f.id !== id))
 }
 
-// ゴミ箱（FR-511）。最初から2枚入れておく。1枚目は元のカテゴリ（id 99）が削除済みで、戻すと未分類になる
 const TRASH: Image[] = [COUNT + 1, COUNT + 2].map((id, i) => ({
   ...IMAGES[i],
   id,
@@ -428,7 +404,6 @@ const TRASH: Image[] = [COUNT + 1, COUNT + 2].map((id, i) => ({
 }))
 const CATEGORY_GONE = new Set([COUNT + 1])
 
-// e2e で失敗の表示を確かめるため、setCategory と同じく ref_00007 は移せない
 const trashImages: Handler = (args) => {
   const out: Done = { done: [], failed: [] }
   for (const id of args?.ids as number[]) {
@@ -443,7 +418,6 @@ const trashImages: Handler = (args) => {
   return out
 }
 
-// 1枚にまとめる（FR-610）。ゴミ箱へ移すのは trash_images と同じで、7枚目は移せない
 const mergeImages: Handler = (args) => {
   const keep = IMAGES.find((i) => i.id === args?.keep)
   if (!keep) throw `画像が見つかりません（${args?.keep}）`
@@ -478,7 +452,6 @@ const purgeImages: Handler = (args) => {
 
 const emptyTrash: Handler = () => ({ done: TRASH.splice(0).map((i) => i.id), failed: [] })
 
-// 見つからない画像（FR-104）。最初から2枚。差分検出の結果は、e2e で見た目を確かめるため毎回同じものを返す
 const MISSING: Image[] = [COUNT + 3, COUNT + 4].map((id, i) => ({
   ...IMAGES[i + 2],
   id,
@@ -495,7 +468,6 @@ const SCAN: ScanReport = {
   returned: 0,
   categories_added: 1,
   categories_removed: 0,
-  // 1枚目（未分類）と中身が同じファイルを「ポーズ/座り」に置いた重複（FR-109）と、対応していない形式のファイル（FR-108）
   skipped: [
     { path: '/Users/me/Pictures/Kura ライブラリ/ポーズ/座り/ref_00001 のコピー.jpg', kind: 'duplicate', existing: 1 },
     { path: '/Users/me/Pictures/Kura ライブラリ/_未分類/メモ.txt', kind: 'unsupported' },
@@ -509,17 +481,14 @@ const SCAN: ScanReport = {
   ],
 }
 
-// 本物と同じく進み具合を送り、e2e でステータスバーの表示を確かめられるよう少し待つ
 const scanLibrary: Handler = async () => {
   if (created) return { ...SCAN, added: 0, moved: 0, missing: 0, categories_added: 0, skipped: [], source_notes: [] }
   await emit('scan-progress', { done: 0, total: 4 })
   await emit('scan-progress', { done: 2, total: 4 })
   await new Promise((r) => setTimeout(r, 500))
   await emit('scan-progress', { done: 4, total: 4 })
-  // e2e が「見つからない」の画像が元の場所に戻った場合を作る
   if (sessionStorage.getItem('mock.returnMissing')) IMAGES.push(...MISSING.splice(0, 1))
   const report = structuredClone(SCAN)
-  // 本物と同じく、ON の間は対応していない形式のファイルを移した行にする（FR-108）
   if (stored('mock.settings', DEFAULT_SETTINGS).set_aside_unsupported) {
     const paths = report.skipped.filter((s) => s.kind === 'unsupported').map((s) => s.path)
     const moved = new Map((setAsideUnsupported({ paths }) as Skipped[]).map((s) => [s.path, s]))
@@ -528,7 +497,6 @@ const scanLibrary: Handler = async () => {
   return report
 }
 
-// 対応していない形式のファイルを _未対応ファイル/ へ移す（FR-108）。本物と同じく同名には連番を付ける
 const setAsideUnsupported: Handler = (args) => {
   const taken = new Set<string>()
   return (args?.paths as string[]).map((path) => {
@@ -539,7 +507,6 @@ const setAsideUnsupported: Handler = (args) => {
   })
 }
 
-// 重複を整理する（FR-109）。登録しなかったファイルの場所に残すなら、登録済みの画像をそのフォルダのカテゴリへ移す
 const tidyDuplicate: Handler = (args) => {
   const image = IMAGES.find((i) => i.id === args?.existing)
   if (!image) throw '画像が見つかりません'
@@ -551,7 +518,6 @@ const tidyDuplicate: Handler = (args) => {
   return null
 }
 
-// 元URLの補完（FR-208）。本物と同じく1枚ごとに進み具合を送り、e2e で中断できるよう少しずつ待つ
 let backfillCancelled = false
 const backfillSources: Handler = async () => {
   backfillCancelled = false
@@ -574,7 +540,6 @@ const forgetImages: Handler = (args) => {
   return { done, failed: [] }
 }
 
-// 本物は設定を settings.json に、カテゴリの開閉を DB に残す。開き直し（page.goto）でも残るよう sessionStorage に置く
 const stored = <T>(key: string, init: T): T => JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? init
 const store = (key: string, value: unknown) => sessionStorage.setItem(key, JSON.stringify(value))
 const DEFAULT_SETTINGS: Settings = {
@@ -592,10 +557,6 @@ const DEFAULT_SETTINGS: Settings = {
   hide_mode: false,
 }
 
-// 類似画像検索のモデル（NFR-08）。本物と同じく、そろっていれば進み具合を送らずに終わる。
-// 大きさは ml/model.json の内容のモデル（372 MB）と、ポーズの2つの zip（約70 MB）。
-// e2e で失敗の表示を確かめるため、mock.failModel があればダウンロードに失敗する。
-// 3a から更新した利用者を見立てるため、mock.missingPose があれば mock.modelReady でもポーズのモデルだけがない
 const POSE_SIZE = 69687555
 const MODEL_SIZE = 371807752 + POSE_SIZE
 const missingModels = () => {
@@ -617,9 +578,6 @@ const prepareModels: Handler = async () => {
   sessionStorage.removeItem('mock.missingPose')
 }
 
-// 特徴量の計算（FR-604）。本物は Rust のきっかけで計算を始め、features-progress で知らせる。
-// ON にしたときと「再計算」のときに、一覧の画像を数枚ずつ計算したことにする。
-// e2e で止まったときの表示を確かめるため、mock.stopFeatures があれば1枚を失敗にして止まる
 const FEATURES_IDLE: FeaturesStatus = { running: false, done: 0, total: 0, failed: 0, error: null }
 const featuresStatus = (): FeaturesStatus =>
   stored('mock.settings', DEFAULT_SETTINGS).similarity_enabled
@@ -646,10 +604,6 @@ async function runFeatures() {
   await emit('features-progress', last)
 }
 
-// 類似画像検索（FR-601）。本物は features.db のベクトルの内積を、観点ごとに基準画像を除いた全画像で平均0・標準偏差1にそろえる。
-// モックは一覧の最後の3枚を未計算にし、id から決まる値を返す。基準画像はどの観点でも最大になる。
-// ポーズ（FR-605）は、id が4の倍数なら人物なし、4で割って2余るなら関節が足りない、奇数ならポーズあり。
-// ポーズのない画像のポーズの値は平均の0。基準画像にポーズがないか、mock.missingPose のときはポーズを比べない
 const UNCOMPUTED = 3
 const computedImages = () => IMAGES.slice(0, Math.max(IMAGES.length - UNCOMPUTED, 0))
 const mockPose = (id: number) => (id % 4 === 0 ? 'none' : id % 4 === 2 ? 'few' : 'ok')
@@ -658,8 +612,6 @@ const similarImages: Handler = (args) => {
   const computed = computedImages()
   if (!computed.some((i) => i.id === base)) throw 'この画像の特徴量はまだ計算していません'
   const score = (id: number, k: number) => (id === base ? 3 : Math.sin(id * k + base))
-  // 見本の写真（npm run docs:screenshots）では、スクリーンショットの並びが写真として不自然にならないよう、
-  // 内容はフォルダの道筋の重なり（同じ被写体ほど高い）で決める
   const shared = (id: number) => {
     const [a, b] = [photos![base - 1].category, photos![id - 1].category]
     let n = 0
@@ -681,9 +633,6 @@ const similarImages: Handler = (args) => {
   return { ...result, aspects: [...result.aspects, 'pose'], scores: [...result.scores, pose] }
 }
 
-// ライブラリの外の画像で探す（FR-608）。本物と同じく拡張子でなく中身で形式を見るが、モックは拡張子で決める。
-// 値は一覧の先頭の計算済みの画像を基準にした similarImages から、その画像を除いたもの（本物の基準はライブラリにない）。
-// サムネイルは、見本の写真があればその写真、なければ灰色の画像。mock.searchWait があればその ms だけ待つ
 const similarToFile: Handler = async (args) => {
   const name = String(args?.path).split('/').pop()!
   if (!name.includes('.')) throw 'フォルダでは探せません。画像を1枚選んでください'
@@ -710,8 +659,6 @@ async function mockThumb(id: number): Promise<Uint8Array> {
   return Uint8Array.from(atob(canvas.toDataURL('image/jpeg').split(',')[1]), (c) => c.charCodeAt(0))
 }
 
-// 骨格の重ね表示（FR-606）。ポーズの有無は similarImages と同じ決まり。ポーズのある画像は、
-// id を4で割って1余れば1人、3余れば2人の、右腕を上げて立つ人を返す。左耳はスコアを低くして描かない点にする
 const STANDING = [
   [0.5, 0.08], [0.53, 0.06], [0.47, 0.06], [0.57, 0.08], [0.43, 0.08], [0.65, 0.2], [0.35, 0.2], [0.75, 0.35],
   [0.22, 0.12], [0.8, 0.5], [0.18, 0], [0.6, 0.52], [0.4, 0.52], [0.63, 0.75], [0.37, 0.75], [0.65, 1], [0.35, 1],
@@ -725,7 +672,6 @@ const imagePose: Handler = (args) => {
       ? 'missing_models'
       : mockPose(id)
   if (status !== 'ok') return { people: [], skipped: status }
-  // 関節の座標は、本物と同じく長い辺を1とした値
   const long = Math.max(image.width, image.height)
   const [w, h] = [image.width / long, image.height / long]
   const centers = id % 4 === 1 ? [0.5] : [0.3, 0.7]
@@ -735,8 +681,6 @@ const imagePose: Handler = (args) => {
   return { people, skipped: null }
 }
 
-// 元が同じ画像の組を探す（FR-611）。本物と同じく進み具合を送り、e2e で中止できるよう少しずつ待つ。
-// 組は計算済みの画像から決まった形で作る（2枚、3枚、2枚）。mock.originSlow があれば e2e で撮れるよう長く待つ
 let originCancelled = false
 const findOriginGroups: Handler = async () => {
   originCancelled = false
@@ -752,10 +696,6 @@ const findOriginGroups: Handler = async () => {
   return [ids.slice(0, 2), ids.slice(2, 5), ids.slice(5, 7)].filter((g) => g.length >= 2)
 }
 
-// アイデアボード（FR-701）。src-tauri/src/board.rs と同じ検査をする。ギャラリーとボードの画面が同じ値を見るよう sessionStorage に置く。
-// e2e で失敗の表示を確かめるため、「削除できない」という名前のボードは削除できず、「開けない」という名前のボードは開けない。
-// 「保存できない」という名前のボードは配置を保存できない
-// removed は外した配置。本物の DB も非表示の行として残し、取り消しで同じ配置 ID を表示に戻す
 type MockBoard = BoardSummary & { items?: Item[]; removed?: Item[]; viewport?: Viewport; revision?: number }
 type MockBoards = {
   boards: MockBoard[]
@@ -857,7 +797,6 @@ const saveBoard: Handler = (args) => {
   const data = boardStore()
   const board = data.boards.find((b) => b.id === (args?.edit as EditingBoard['edit']).board_id)
   if (!board) throw 'このボードの編集は終了しています'
-  // e2e で失敗と再試行を確かめるため、名前が「保存できない」のボードか mock.failBoardSave があれば保存しない
   if (board.name === '保存できない' || sessionStorage.getItem('mock.failBoardSave'))
     throw 'attempt to write a readonly database'
   const snapshot = args?.snapshot as Snapshot
@@ -875,11 +814,9 @@ const saveBoard: Handler = (args) => {
   return editing(board)
 }
 
-// src-tauri/src/board.rs の place と同じ並べ方。空のボードでは原点を中心に、あれば右側に、縦横比を保って格子状に並べる
 const CELL = 240
 const GAP = 24
 const MARGIN = 96
-// 画像を格子状に並べて board に足し、足した配置を返す。at があればその点を中心に、なければ既存の配置の右に置く
 const placeImages = (data: MockBoards, board: MockBoard, ids: number[], at?: { x: number; y: number }) => {
   if (!ids.length) throw 'ボードに追加する画像を選んでください'
   const images = ids.map((id) => {
@@ -897,7 +834,6 @@ const placeImages = (data: MockBoards, board: MockBoard, ids: number[], at?: { x
       ? Math.max(...items.map((i) => i.geometry.x + i.geometry.width * i.geometry.scale)) + MARGIN
       : -span(columns) / 2
   const top = at ? at.y - span(rows) / 2 : items.length ? Math.min(...items.map((i) => i.geometry.y)) : -span(rows) / 2
-  // 外した配置の ID も使い直さない
   let next = Math.max(0, ...data.boards.flatMap((b) => [...(b.items ?? []), ...(b.removed ?? [])].map((i) => i.id))) + 1
   const order = Math.max(-1, ...items.map((i) => i.geometry.stack_order)) + 1
   const added = images.map((image, n): Item => {
@@ -948,11 +884,9 @@ const addToBoard: Handler = (args) => {
     next: 'new' in target ? data.next + 1 : data.next,
     reveal,
   })
-  // 本物はここで専用ウィンドウを開く。モックは e2e が確かめられるようにコンソールに出す
   console.info('board window')
 }
 
-// 一覧からドラッグした画像を、開いているボードの落とした点に置く（FR-713）。本物と同じく編集は続く
 const dropOnBoard: Handler = (args) => {
   const data = boardStore()
   const board = data.boards.find((b) => b.id === (args?.edit as EditingBoard['edit']).board_id)
@@ -970,7 +904,6 @@ const takeBoardReveal: Handler = () => {
   return data.reveal ?? null
 }
 
-// e2e が確かめられるように、開いたことをコンソールに出す。別ウィンドウはモックでは開けない
 const showBoardWindow: Handler = () => console.info('board window')
 
 const loadGallery: Handler = () => {
@@ -989,7 +922,6 @@ const setCollapsed: Handler = (args) => {
   store('mock.collapsed', [...set])
 }
 
-// Tauri のコマンドを足したら、同じ名前でここに応答を足す
 const handlers: Record<string, Handler> = {
   list_recent_libraries: () => [...RECENT],
   missing_recent_libraries: () => RECENT.filter((path) => path.startsWith('/Volumes/')),
@@ -1001,8 +933,6 @@ const handlers: Record<string, Handler> = {
   missing_models: missingModels,
   prepare_models: prepareModels,
   load_settings: () => stored('mock.settings', DEFAULT_SETTINGS),
-  // e2e で保存の失敗を確かめるため、mock.failSettings があれば保存しない
-  // 本物と同じく、ボードのウィンドウの表示はギャラリーから送られた値で上書きしない
   save_settings: (args) => {
     if (sessionStorage.getItem('mock.failSettings')) throw '設定を保存できません（Permission denied）'
     const before = stored('mock.settings', DEFAULT_SETTINGS)
@@ -1026,7 +956,6 @@ const handlers: Record<string, Handler> = {
     sessionStorage.removeItem('mock.stopFeatures')
     runFeatures()
   },
-  // モックのウィンドウは最前面にも半透明にもならない。保存する値だけを本物に合わせる
   set_board_display: (args) => {
     if (sessionStorage.getItem('mock.failSettings')) throw '表示の設定を保存できません（Permission denied）'
     const { alwaysOnTop, opacity } = args as { alwaysOnTop: boolean; opacity: number }
@@ -1044,7 +973,6 @@ const handlers: Record<string, Handler> = {
   load_gallery: loadGallery,
   report_gallery: (args) => console.info(`report_gallery: ${args?.addable} ${args?.similar} ${args?.dialog}`),
   image_detail: imageDetail,
-  // e2e が確かめられるように、開いたものをコンソールに出す
   show_in_finder: (args) => console.info(`finder: ${args?.id ?? 'root'}`),
   open_source_url: openSourceUrl,
   search_google: searchGoogle,
@@ -1078,14 +1006,12 @@ const handlers: Record<string, Handler> = {
   restore_images: restoreImages,
   purge_images: purgeImages,
   empty_trash: emptyTrash,
-  // 新しく作ったライブラリは空なので、差分もない
   load_missing: () => (created ? [] : structuredClone(MISSING)),
   scan_library: scanLibrary,
   set_aside_unsupported: setAsideUnsupported,
   tidy_duplicate: tidyDuplicate,
   forget_images: forgetImages,
   backup_library: () => null,
-  // 管理情報を戻す（FR-107）。e2e で失敗と警告を確かめるため、パスの名前で結果を変える
   inspect_backup: (args) => {
     const path = String(args?.path)
     if (path.includes('画像'))
@@ -1120,24 +1046,18 @@ const handlers: Record<string, Handler> = {
   add_to_board: addToBoard,
   drop_on_board: dropOnBoard,
   take_board_reveal: takeBoardReveal,
-  // 元画像の状態は、e2e が sessionStorage の配置の source を書き換えて変える
   board_sources: (args) => {
     checkSession(args)
     const all = boardStore().boards.flatMap((b) => [...(b.items ?? []), ...(b.removed ?? [])].map((i) => i.source))
     return (args?.ids as number[]).map((id) => all.find((s) => s.id === id))
   },
-  // e2e が確かめられるように、頼まれた画像をコンソールに出す。モックではウィンドウは手前に出ない
   show_in_gallery: (args) => console.info(`gallery: ${args?.id}`),
   show_board_window: showBoardWindow,
-  // 本物では Rust がボードの保存を待ってから閉じる。モックには閉じるウィンドウがない
   close_board_window: () => null,
   flush_ready: () => null,
-  // e2e が保存待ちの結果を確かめられるように、コンソールに出す
   flush_done: (args) => console.info(`flush_done: ${args?.error ?? 'ok'}`),
   'plugin:dialog|save': (args) => `/Users/me/Documents/${(args?.options as { defaultPath?: string })?.defaultPath}`,
-  // e2e が中身を確かめられるように、出したダイアログの文をコンソールに出す
   'plugin:dialog|message': (args) => console.info(`dialog: ${args?.message}`),
-  // e2e が選ぶファイルを変えられるように、mock.openPath があればそれを返す
   'plugin:dialog|open': (args) =>
     sessionStorage.getItem('mock.openPath') ??
     ((args?.options as { multiple?: boolean })?.multiple
@@ -1147,11 +1067,9 @@ const handlers: Record<string, Handler> = {
 
 export function installMockIPC() {
   // ドラッグ＆ドロップは getCurrentWebview() で受けるので、ウィンドウの情報も用意する
-  // ボードの画面は ?board で開く。本物では専用ウィンドウ（ラベル board）で開く
   if (new URLSearchParams(location.search).has('board')) mockWindows('board', 'main')
   else if (new URLSearchParams(location.search).has('help')) mockWindows('help', 'main')
   else mockWindows('main')
-  // listen と emit を IPC なしで動かす。e2e ではドロップを tauri://drag-drop の emit で起こす
   mockIPC(
     (cmd, args) => {
       const handler = handlers[cmd]
@@ -1161,10 +1079,8 @@ export function installMockIPC() {
     { shouldMockEvents: true },
   )
   // ブラウザは asset: のURLを読めないので透明な画像を返し、代表色が見えるようにする。
-  // e2e で読みに行ったパスを確かめられるように、パスをURLの末尾に残す
   const internals = (window as unknown as { __TAURI_INTERNALS__: { convertFileSrc: (path: string) => string } })
     .__TAURI_INTERNALS__
-  // 見本の写真があれば、サムネイル（hash<id>.jpg）と元の画像（ファイル名）のパスをその写真へ向ける
   const urls = new Map(photos?.map((p, i) => [`hash${i + 1}.jpg`, p.url]))
   for (const image of [...IMAGES, ...TRASH, ...MISSING]) {
     const url = urls.get(`${image.hash}.jpg`)

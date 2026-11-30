@@ -6,7 +6,6 @@ use crate::fileops;
 use crate::gallery::Tag;
 use crate::library::{err, Library};
 
-/// 選んだ画像に付いているタグと、そのタグが付いている枚数（FR-406、FR-407）
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Counted {
     pub id: i64,
@@ -19,8 +18,6 @@ fn json(ids: &[i64]) -> String {
     serde_json::to_string(ids).unwrap()
 }
 
-/// name のタグ（なければ作る）を、ids の画像のうちゴミ箱にないものに付ける。
-/// 名前は前後の空白を除き、正規化（NFC）と大文字・小文字の違いを無視して既存のタグと同じか判定する
 pub fn add(lib: &mut Library, ids: &[i64], name: &str) -> Result<Tag, String> {
     let name: String = name.trim().nfc().collect();
     if name.is_empty() {
@@ -73,7 +70,6 @@ fn find(conn: &Connection, name: &str) -> Result<Option<Tag>, String> {
         .find(|t| fileops::key(t.name.as_ref()) == key))
 }
 
-/// ids の画像から tag_id のタグを外す。どの画像にも付いていないタグも残す（削除はタグ管理 FR-408）
 pub fn remove(lib: &Library, ids: &[i64], tag_id: i64) -> Result<(), String> {
     lib.conn
         .execute(
@@ -84,7 +80,6 @@ pub fn remove(lib: &Library, ids: &[i64], tag_id: i64) -> Result<(), String> {
         .map_err(err)
 }
 
-/// ids の画像に付いているタグを名前順に返す
 pub fn of(lib: &Library, ids: &[i64]) -> Result<Vec<Counted>, String> {
     lib.conn
         .prepare(
@@ -117,7 +112,6 @@ fn exists(conn: &Connection, id: i64) -> Result<(), String> {
     }
 }
 
-/// タグ名を変える（FR-408）。名前の扱いは add と同じ。大文字・小文字だけの変更はできる
 pub fn rename(lib: &Library, id: i64, name: &str) -> Result<Tag, String> {
     let name: String = name.trim().nfc().collect();
     if name.is_empty() {
@@ -140,7 +134,6 @@ pub fn rename(lib: &Library, id: i64, name: &str) -> Result<Tag, String> {
     Ok(Tag { id, name, reading })
 }
 
-/// 読み仮名（FR-418）を、前後の空白を除き、NFKC（半角カナを全角に）とひらがなに直したもの。空は付けていないこと
 pub(crate) fn reading(s: &str) -> String {
     s.trim()
         .nfkc()
@@ -152,7 +145,6 @@ pub(crate) fn reading(s: &str) -> String {
         .collect()
 }
 
-/// table（tags か categories）の id の行に読み仮名を保存し、保存した値を返す。what は見つからないときのエラーに出す名前
 pub(crate) fn save_reading(
     conn: &Connection,
     table: &str,
@@ -173,12 +165,10 @@ pub(crate) fn save_reading(
     }
 }
 
-/// タグの読み仮名を変える（FR-418）
 pub fn set_reading(lib: &Library, id: i64, reading: &str) -> Result<String, String> {
     save_reading(&lib.conn, "tags", "タグ", id, reading)
 }
 
-/// from のタグを into のタグにまとめる（FR-408）。両方が付いていた画像にも into が1つだけ付く
 pub fn merge(lib: &mut Library, from: i64, into: i64) -> Result<(), String> {
     if from == into {
         return Err("同じタグには統合できません".into());
@@ -199,7 +189,6 @@ pub fn merge(lib: &mut Library, from: i64, into: i64) -> Result<(), String> {
     tx.commit().map_err(err)
 }
 
-/// タグを削除し、付いていたすべての画像（ゴミ箱の画像を含む）から外す（FR-408）
 pub fn delete(lib: &mut Library, id: i64) -> Result<(), String> {
     let tx = lib.conn.transaction().map_err(err)?;
     exists(&tx, id)?;
@@ -479,7 +468,6 @@ mod tests {
                 reading: "すわり".into()
             }]
         );
-        // 空にすると付けていないものに戻る
         assert_eq!(set_reading(&lib, sit.id, "  ").unwrap(), "");
         assert!(set_reading(&lib, 999, "すわり").is_err());
     }

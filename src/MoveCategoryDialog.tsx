@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './SkipDialog.css'
 
-// カテゴリをドラッグで移す前の確認（FR-412）。元に戻す操作がないので、意図しない場所に落としたときに止められるようにする
 export default function MoveCategoryDialog({
   name,
   to,

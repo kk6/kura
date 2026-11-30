@@ -1,4 +1,3 @@
-/* 名前を付けるダイアログの入力欄。ボード（FR-701）とスマートフォルダ（FR-510）で使う */
 .board-name {
   display: flex;
   flex-direction: column;

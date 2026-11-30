@@ -1,4 +1,3 @@
-/* 一覧と同じ場所に重ねる。一覧を消さないので、閉じたときにスクロールの位置が残る */
 .gallery__zoom {
   grid-area: list;
   position: relative;
@@ -8,13 +7,10 @@
   min-height: 0;
   padding: var(--space-5);
   background: var(--color-bg);
-  /* 画像の幅を枠の大きさ（cqw、cqh）から決めるため */
   container-type: size;
-  /* 拡大した画像は枠の外を切る */
   overflow: hidden;
 }
 
-/* 拡大して枠からはみ出した画像は、ドラッグで動かせる */
 .gallery__zoom--movable {
   cursor: grab;
 }
@@ -24,7 +20,6 @@
   cursor: grabbing;
 }
 
-/* 倍率の数字。桁が変わってもスライダーが動かないよう、幅をそろえて右に寄せる */
 .toolbar__zoom-value {
   min-width: 4ch;
   font-size: var(--font-size-sm);
@@ -33,7 +28,6 @@
   color: var(--color-text-sub);
 }
 
-/* 画像の左右の端を押す場所にし、乗せたときだけ < > を出す。画像の色を変えないよう、出すまでは何も描かない */
 .zoom__nav {
   position: absolute;
   top: 0;
@@ -71,7 +65,6 @@
   visibility: visible;
 }
 
-/* 骨格の重ね表示（FR-606）。画像の操作（ドラッグ、右クリック）を妨げない */
 .zoom__pose {
   pointer-events: none;
   fill: none;

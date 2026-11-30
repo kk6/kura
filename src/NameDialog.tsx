@@ -3,7 +3,6 @@ import Status from './Status'
 import './SkipDialog.css'
 import './NameDialog.css'
 
-// ボードの新規作成と名前の変更（FR-701）、スマートフォルダの保存（FR-510）。名前は Rust が検査し、エラーは入力欄の下に出す
 export default function NameDialog({
   title,
   label = 'ボード名',
@@ -13,12 +12,9 @@ export default function NameDialog({
   onClose,
 }: {
   title: string
-  // 入力欄の名前。スマートフォルダの保存（FR-510）でも使う
   label?: string
-  // 実行するボタンの文言
   action: string
   initial: string
-  // 失敗したら理由の文字列で reject する。ダイアログは開いたまま
   onSubmit: (name: string) => Promise<void>
   onClose: () => void
 }) {

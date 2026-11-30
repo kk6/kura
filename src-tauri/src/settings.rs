@@ -6,51 +6,30 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
-/// アプリ全体の設定。アプリのデータフォルダに置き、どのライブラリを開いても同じ値を使う。
-/// ライブラリの中身に結び付く状態（カテゴリの開閉）は、ライブラリの DB に置く
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// サイドバーでカテゴリを移すときに確認する（FR-412）
     pub confirm_category_move: bool,
-    /// 差分検出で、対応していない形式のファイルを `_未対応ファイル/` へ移す（FR-108）。前の版の設定ファイルにはないので OFF で始まる
     pub set_aside_unsupported: bool,
-    /// 一覧の列の幅の目安（FR-501）。範囲に収めるのは画面側
     pub thumb_width: u32,
-    /// サイドバーのタグ一覧を閉じている（FR-503）。タグが多いとサイドバーのスクロールが長くなるため
     pub tags_collapsed: bool,
-    /// カテゴリで絞り込むときとカテゴリの件数に、子カテゴリの画像を含める（FR-516）
     pub category_children: bool,
-    /// 詳細パネルに最近使ったタグを出す（FR-419）
     pub recent_tags: bool,
-    /// 最近使ったタグを出す件数（5、10、15。FR-419）。範囲に収めるのは画面側
     pub recent_tags_count: u32,
-    /// アイデアボードを使う（FR-711）。前の版の設定ファイルにはないので、更新した人も ON で始まる
     pub board_enabled: bool,
-    /// 類似画像検索を使う（5.6）。true にするのは、モデルのファイルをそろえた後の画面だけ。
-    /// OFF に戻してもモデルと特徴量は消さない
     pub similarity_enabled: bool,
-    /// 類似画像検索の観点ごとの重み（FR-602）。観点の名前（model.json の aspects）→ 0〜100。
-    /// 無い観点を初期値で埋め、範囲に収めるのは画面側。知らない観点の値も残し、観点が増えた版との間で壊さない
     pub similarity_weights: BTreeMap<String, u32>,
-    /// ボードの専用ウィンドウの表示（FR-705、FR-707）。board_enabled を切っても消さない（FR-711）
     pub board_window: BoardWindow,
-    /// 隠すモード（FR-513）。切り替えるのはメニューバーの「表示」の「隠すモード」だけ
     pub hide_mode: bool,
 }
 
-/// 不透明度（%）の範囲（FR-707）
 pub const OPACITY: RangeInclusive<u8> = 30..=100;
 
-/// アイデアボードの専用ウィンドウの表示。ボードやライブラリごとではなく、アプリ全体で1つ持つ
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BoardWindow {
-    /// 最前面に固定する（FR-705）
     pub always_on_top: bool,
-    /// 不透明度（%）。OPACITY の範囲（FR-707）
     pub opacity: u8,
-    /// タイトルバーを含むウィンドウの枠。まだ開いたことがなければ None
     pub frame: Option<Rect>,
 }
 
@@ -65,7 +44,6 @@ impl Default for BoardWindow {
 }
 
 impl BoardWindow {
-    /// NSWindow に渡す値。手で書き換えたファイルの範囲外の値は、範囲の端に寄せる
     pub fn alpha(&self) -> f64 {
         f64::from(self.opacity.clamp(*OPACITY.start(), *OPACITY.end())) / 100.0
     }
@@ -88,10 +66,6 @@ impl Rect {
     }
 }
 
-/// ボードのウィンドウを開く枠を決める（FR-705）。screens は今つながっている画面の、Dock とメニューバーを
-/// 除いた範囲で、先頭がメイン画面のあるディスプレイ。画面が1つも分からなければ None。
-/// saved がなければ先頭の画面の中央に size で開く。あれば、いちばん広く重なる画面（どれとも重ならなければ
-/// 先頭の画面）の中に収まるよう、大きさを縮めてから位置をずらす。外したモニターにあった枠はここで戻る
 pub fn place(saved: Option<Rect>, size: (f64, f64), screens: &[Rect]) -> Option<Rect> {
     let home = screens.first()?;
     let (frame, screen) = match saved {
@@ -144,11 +118,8 @@ impl Default for Settings {
     }
 }
 
-/// 設定を読んで書き直す間、ほかの書き直しを待たせる。ギャラリーの設定とボードのウィンドウの表示は
-/// 別のウィンドウから同じファイルを書くので、片方がもう片方の変更を古い値で上書きしないようにする
 static WRITING: Mutex<()> = Mutex::new(());
 
-/// ファイルがないか壊れていれば初期値を返す。足りない項目も初期値で埋める（後の版で項目を足したとき）
 pub fn load(file: &Path) -> Settings {
     fs::read(file)
         .ok()
@@ -160,8 +131,6 @@ pub fn save(file: &Path, settings: &Settings) -> std::io::Result<()> {
     write_json(file, settings)
 }
 
-/// 保存してから apply(前の設定, 新しい設定) で画面以外への反映（メニューなど）を行う。
-/// 反映に失敗したらファイルを前の設定に戻す。画面は失敗を受けて前の値に戻るので、ファイルもそろえる
 pub fn save_and_apply(
     file: &Path,
     settings: &Settings,
@@ -169,9 +138,6 @@ pub fn save_and_apply(
 ) -> Result<(), String> {
     let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let before = load(file);
-    // ギャラリーの画面は、開いたときに読んだ設定をまるごと送ってくる。ボードのウィンドウの表示は
-    // ボードの側が後から変えているので、送られてきた古い値ではなくファイルの値を残す。
-    // 隠すモードもメニューバーが後から変えるので同じ
     let settings = &Settings {
         board_window: before.board_window,
         hide_mode: before.hide_mode,
@@ -185,7 +151,6 @@ pub fn save_and_apply(
     })
 }
 
-/// 今の設定の一部だけを change で変えて保存する。変わらなければ書かない
 pub fn update(file: &Path, change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
     let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let before = load(file);
@@ -197,7 +162,6 @@ pub fn update(file: &Path, change: impl FnOnce(&mut Settings)) -> std::io::Resul
     save(file, &after)
 }
 
-/// 書き込みの途中で止まっても前の内容が壊れないよう、別名に書いてから置き換える
 pub fn write_json(file: &Path, value: &impl Serialize) -> std::io::Result<()> {
     if let Some(dir) = file.parent() {
         fs::create_dir_all(dir)?;
@@ -222,7 +186,6 @@ mod tests {
         assert!(s.confirm_category_move);
         assert_eq!(s.thumb_width, 200);
         assert!(s.board_enabled);
-        // 未対応のファイルを移すのはフェーズ4b で足した。前の版から更新した人も OFF で始める（FR-108）
         assert!(!s.set_aside_unsupported);
         assert!(!s.similarity_enabled);
         assert!(s.category_children);
@@ -276,21 +239,14 @@ mod tests {
 
         assert_eq!(s.thumb_width, 300);
         assert!(s.confirm_category_move);
-        // タグ一覧の開閉は後の版で足したので、前の版のファイルには項目がない。開いた状態で始める
         assert!(!s.tags_collapsed);
-        // アイデアボードもフェーズ2で足した。前の版から更新した人も ON で始める
         assert!(s.board_enabled);
-        // ボードのウィンドウの表示もフェーズ2で足した。最前面は OFF、不透明度は100%、枠はなしで始める
         assert!(!s.board_window.always_on_top);
         assert_eq!(s.board_window.opacity, 100);
         assert_eq!(s.board_window.frame, None);
-        // 類似画像検索はフェーズ3で足した。更新した人も OFF で始め、押すまでモデルを取りに行かない（NFR-08）
         assert!(!s.similarity_enabled);
-        // 重みもフェーズ3で足した。無い観点は画面が初期値で埋める
         assert!(s.similarity_weights.is_empty());
-        // 子カテゴリを含めるかはフェーズ4で足した。前の版と同じく含めて始める（FR-516）
         assert!(s.category_children);
-        // 最近使ったタグの設定は 4a-2 で足した。前の版と同じく出す・5件で始める（FR-419）
         assert!(s.recent_tags);
         assert_eq!(s.recent_tags_count, 5);
     }
@@ -299,7 +255,6 @@ mod tests {
     fn 知らない観点の重みも読み書きで残す() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("settings.json");
-        // 3b でポーズを足した版の設定を、3a の版で読んで保存し直しても、ポーズの重みを消さない
         fs::write(
             &file,
             r#"{"similarity_weights": {"content": 20, "pose": 80}}"#,
@@ -408,7 +363,6 @@ mod tests {
         width: 1440.0,
         height: 875.0,
     };
-    // 主ディスプレイの左に置いた外付け
     const LEFT: Rect = Rect {
         x: -1920.0,
         y: 0.0,
@@ -461,11 +415,9 @@ mod tests {
     fn ギャラリーが古い設定を保存してもボードのウィンドウの表示は残る() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("settings.json");
-        // ギャラリーは、ボードが表示を変える前の設定を持ったまま
         let stale = Settings::default();
         let window = on_top(&file);
 
-        // アイデアボードを OFF にしても消さない（FR-711）
         let off = Settings {
             board_enabled: false,
             ..stale
@@ -567,7 +519,6 @@ mod tests {
 
     #[test]
     fn 画面からはみ出した枠はいちばん広く重なる画面の中に寄せる() {
-        // 大半が外付けにあり、右端だけ主ディスプレイにかかる。下は外付けの画面からはみ出す
         let saved = rect(-500.0, 800.0, 600.0, 500.0);
 
         let placed = place(Some(saved), (960.0, 668.0), &[MAIN, LEFT]);

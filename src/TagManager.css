@@ -70,7 +70,6 @@
   gap: var(--space-3);
 }
 
-/* 設定の「タグ」の枠の中。検索欄と一覧（docs/design.md「設定のページ」） */
 .tags {
   display: flex;
   flex-direction: column;

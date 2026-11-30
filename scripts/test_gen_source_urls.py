@@ -40,7 +40,6 @@ def test_generate_writes_distinct_images_with_where_froms(tmp_path: Path) -> Non
     generate(tmp_path)
     files = sorted(tmp_path.rglob("*.png"))
     assert {p.parent.name for p in files} == set(SETS)
-    # 重複用の1枚だけが、ほかの画像と同じ中身
     assert len({p.read_bytes() for p in files}) == len(files) - 1
 
     dup = tmp_path / "import-dup" / "two-again.png"

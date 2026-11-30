@@ -1,12 +1,3 @@
-"""Rust の関数1つの本体の指紋（空白を詰めた sha256 の先頭16桁）を出す。check.sh から使う。
-
-使い方：python3 -I fingerprint.py <file.rs> <関数名>    （関数がなければ MISSING）
-       python3 -I fingerprint.py --self-test
-
-関数の終わりは、コメント・文字列・文字リテラルの中の波括弧を数えずに探す。
-中の波括弧を数えると、`// }` のようなコメントで範囲が早く終わり、その後の変更を見逃すため。
-"""
-
 import hashlib
 import re
 import sys
@@ -16,7 +7,6 @@ CHAR = re.compile(r"'(\\(x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|.)|[^\\'\n])'")
 
 
 def body_end(src: str, start: int) -> int:
-    """src[start] は関数の最初の {。対応する } の位置を返す"""
     depth, j, n = 0, start, len(src)
     while j < n:
         ident_before = j > 0 and (src[j - 1].isalnum() or src[j - 1] == "_")
@@ -83,12 +73,9 @@ def self_test() -> None:
 fn g() {}
 """
     fp = fingerprint(base, "f")
-    # コメントや文字列の } の後の変更も、指紋を変える
     assert fingerprint(base.replace("step_two", "step_three"), "f") != fp
     assert fingerprint(base.replace("step_one", "step_zero"), "f") != fp
-    # 関数の外の変更は、指紋を変えない
     assert fingerprint(base.replace("fn g() {}", "fn g() { x(); }"), "f") == fp
-    # 空白だけの変更は、指紋を変えない
     assert fingerprint(base.replace("    step_two();", "\t\tstep_two();"), "f") == fp
     assert fingerprint(base, "missing") == "MISSING"
     print("ok     fingerprint.py self-test")

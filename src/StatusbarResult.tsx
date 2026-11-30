@@ -10,38 +10,28 @@ import type {
 } from './importTypes'
 import './StatusbarResult.css'
 
-// ステータスバーに出す一括操作の結果
 export type Failed = { file_name: string; message: string }[]
 export type Result =
   | { kind: 'report'; report: Report }
-  // 差分検出（FR-104）
   | { kind: 'scan'; report: ScanReport }
   | { kind: 'error'; message: string; failed?: Failed }
-  // 知らせるだけのもの（スマートフォルダの条件から外したタグとカテゴリ、FR-510）
   | { kind: 'info'; message: string }
   | { kind: 'deleted'; name: string; moved: number }
-  // カテゴリの統合（FR-417）
   | { kind: 'categoryMerged'; name: string; into: string; moved: number }
   | { kind: 'assigned'; moved: number; failed: Failed }
-  // ゴミ箱（FR-511）。uncategorized は元のカテゴリがなく未分類へ戻した枚数
   | { kind: 'trashed'; count: number; failed: Failed }
-  // 1枚にまとめる（FR-610）。count はゴミ箱へ移した枚数
   | { kind: 'merged'; count: number; failed: Failed }
   | { kind: 'emptied'; count: number; failed: Failed }
   | { kind: 'forgotten'; count: number; failed: Failed }
   | { kind: 'restored'; count: number; uncategorized: number; failed: Failed }
 
 type Props = {
-  // 元URLの補完（FR-208）の途中なら、その進み具合。補完の間は取り込みと差分検出が待つので、こちらを先に出す
   backfill: { counts: BackfillCounts | null } | null
-  // 差分検出と取り込みの進み具合。どちらかがあれば、結果ではなく進み具合を出す
   scanning: ImportProgress | null
   progress: ImportProgress | null
   result: Result | null
-  // 移せなかった画像かスキップしたファイルの一覧を開く
   onShowFailed: () => void
   onShowMissing: () => void
-  // 元URLの注意の一覧を開く（FR-208）
   onShowNotes: () => void
 }
 
@@ -154,7 +144,6 @@ function Content({ backfill, scanning, progress, result, onShowFailed, onShowMis
   }
 }
 
-// スキップ（重複と対応していない形式）とエラーを分けて数える
 function SkippedLinks({ skipped, errorLabel, onShow }: { skipped: Skipped[]; errorLabel: string; onShow: () => void }) {
   const errors = skipped.filter((s) => s.kind === 'error').length
   return (
@@ -175,7 +164,6 @@ function SkippedLinks({ skipped, errorLabel, onShow }: { skipped: Skipped[]; err
   )
 }
 
-// 画像は登録できているので、スキップやエラーとは別に数える
 const NotesLink = ({ notes, onShow }: { notes: SourceNote[]; onShow: () => void }) =>
   notes.length > 0 && (
     <button type="button" className="statusbar__link" onClick={onShow}>
@@ -191,7 +179,6 @@ const TRASH_DONE = {
   forgotten: '一覧から外した',
 }
 
-// 差分検出の結果のうち、0でないものだけを並べる
 function scanSummary(r: ScanReport) {
   const parts = [
     ['登録', r.added, '枚'],
@@ -206,7 +193,6 @@ function scanSummary(r: ScanReport) {
   return parts.length ? `差分を反映（${parts.join('、')}）` : 'Finder での変更はありません'
 }
 
-// 数え終わるまで（total が0の間）は、バーを空のまま出す
 export const Progress = ({ label, value }: { label: string; value: ImportProgress }) => (
   <span
     className="progress"
@@ -220,7 +206,6 @@ export const Progress = ({ label, value }: { label: string; value: ImportProgres
   </span>
 )
 
-// 特徴量の計算（FR-604）。取り込みなどの結果と並べて出す。OFF の間とライブラリを開いていない間は何も出ない
 export function FeaturesProgress({ status }: { status: FeaturesStatus }) {
   if (!status.running && !status.error) return null
   return (
@@ -236,7 +221,6 @@ export function FeaturesProgress({ status }: { status: FeaturesStatus }) {
   )
 }
 
-// 元が同じ画像の組を探している間（FR-611）。取り込みなどの結果と並べて出し、中止できる
 export function OriginProgress({ progress, onCancel }: { progress: ImportProgress; onCancel: () => void }) {
   return (
     <span className="statusbar__import" role="status">

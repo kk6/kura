@@ -1,7 +1,4 @@
-//! メニューバー。構成は要件定義書6章の「フェーズ4c のメニューバー全体の構成」（layout）。
 //! Tauri の初期のメニューは文字が英語に固定されているため、作り直す。
-//! 終了は保存を待つ項目に置き換えた。「編集」の取り消す・やり直す・すべてを選択と、キーを持つ画面の操作
-//! （設定…、検索、詳細パネル、ゴミ箱へ移す）は、手前のウィンドウへ同じキーとして渡す（KEYS）
 
 use tauri::menu::{
     AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem,
@@ -9,28 +6,20 @@ use tauri::menu::{
 };
 use tauri::{AppHandle, Runtime};
 
-/// ライブラリ選択画面へ戻る項目（FR-105）。選ぶと main.rs が画面へ switch-library イベントを送る
 pub const SWITCH_LIBRARY: &str = "switch-library";
 
-/// アイデアボードの専用ウィンドウを開く項目（FR-701）。選ぶと main.rs が画面へ open-board イベントを送る
 pub const OPEN_BOARD: &str = "open-board";
 
-/// 選んだ画像をボードに追加する項目（FR-701）。選ぶと main.rs がギャラリーへ add-to-board イベントを送る
 pub const ADD_TO_BOARD: &str = "add-to-board";
 
-/// 選んだ1枚の「似た画像を探す」（FR-601、6章）。選ぶと main.rs がギャラリーへ find-similar イベントを送る
 pub const FIND_SIMILAR: &str = "find-similar";
 
-/// 元が同じ画像の組を探す項目（FR-611）。選ぶと main.rs がギャラリーへ find-origin-groups イベントを送る
 pub const FIND_ORIGIN_GROUPS: &str = "find-origin-groups";
 
-/// 選んだ1枚を Google 画像検索で探す（FR-612）。選ぶと main.rs がギャラリーへ search-google イベントを送る
 pub const SEARCH_GOOGLE: &str = "search-google";
 
-/// 隠すモードの切り替え（FR-513）。選ぶと main.rs が設定を書き換え、どのウィンドウにも hide-mode イベントで知らせる
 pub const HIDE_MODE: &str = "hide-mode";
 
-/// 「ヘルプ」の「Kura ヘルプ」（NFR-14）。選ぶと main.rs がヘルプのウィンドウを開く
 pub const HELP: &str = "help";
 
 /// 「編集」の取り消す・やり直す・すべてを選択（FR-702、NFR-12）。標準の項目は入力欄の文字にしか効かず、
@@ -38,20 +27,15 @@ pub const HELP: &str = "help";
 pub const UNDO: &str = "undo";
 pub const REDO: &str = "redo";
 pub const SELECT_ALL: &str = "select-all";
-/// キーを持つ画面の操作（6章）。押せる条件と動きをキーと同じにするため、キーとして渡す
 pub const SETTINGS: &str = "settings";
 pub const FIND: &str = "find";
 pub const DETAIL: &str = "detail";
 pub const TRASH: &str = "trash";
-/// 選ぶと main.rs が手前のウィンドウへ edit-menu イベントで id を送り、画面が同じキーとして受ける
-/// （src/editMenu.ts）。入力欄の文字の編集も画面が受け持つ
 pub const KEYS: [&str; 7] = [UNDO, REDO, SELECT_ALL, SETTINGS, FIND, DETAIL, TRASH];
 
 /// 終了の項目。既定の終了は AppKit の terminate: を直接呼び、保存待ちを通らないので置き換える
-/// （spikes/board-native）。選ぶと main.rs がボードとメモの保存を待ってから終了する（FR-704、FR-411）
 pub const QUIT: &str = "quit";
 
-/// メニューの1項目。Item の enabled が false の項目は、ギャラリーの状態に合わせて windows.rs が有効にする
 #[derive(Debug, PartialEq)]
 pub enum Entry {
     Item {
@@ -66,7 +50,6 @@ pub enum Entry {
         key: &'static str,
         checked: bool,
     },
-    /// macOS の標準の項目
     Std(Std, String),
     Sep,
 }
@@ -102,7 +85,6 @@ fn item(id: &'static str, label: impl Into<String>, key: Option<&'static str>) -
     }
 }
 
-/// ギャラリーの状態で押せるかが変わる項目。無効で始め、windows::update_gallery が有効にする
 fn gated(id: &'static str, label: &str, key: Option<&'static str>) -> Entry {
     Entry::Item {
         id,
@@ -112,9 +94,6 @@ fn gated(id: &'static str, label: &str, key: Option<&'static str>) -> Entry {
     }
 }
 
-/// 要件定義書6章の構成。board が false（アイデアボードが OFF。FR-711）なら、ボードの項目とキーを入れない。
-/// similarity が false（類似画像検索が OFF）なら、類似画像検索の項目と ⇧⌘F を入れない。
-/// hide は隠すモードの間か（FR-513）。「隠すモード」に印を付ける
 pub fn layout(name: &str, board: bool, similarity: bool, hide: bool) -> Vec<Sub> {
     use Entry::{Sep, Std as S};
     let sub = |id, title: &str, entries| Sub {
@@ -298,7 +277,6 @@ fn kind<R: Runtime>(
     })
 }
 
-/// 項目 id を有効・無効にする。メニューにない（OFF で外した）ときは何もしない
 pub fn enable<R: Runtime>(app: &AppHandle<R>, id: &str, enabled: bool) -> tauri::Result<()> {
     let Some(menu) = app.menu() else {
         return Ok(());
@@ -333,7 +311,6 @@ pub fn check<R: Runtime>(app: &AppHandle<R>, id: &str, checked: bool) -> tauri::
 mod tests {
     use super::*;
 
-    /// 6章の表の書き方にする。「／」は区切りの線、（）はキー
     fn table(subs: &[Sub]) -> Vec<String> {
         subs.iter()
             .map(|s| {

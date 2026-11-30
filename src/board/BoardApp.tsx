@@ -27,25 +27,19 @@ import type {
 } from './types'
 import './Board.css'
 
-// 開いたボード。ボードがなければ「ボードを作成」、最後のボードが削除済みなら選択画面（FR-701）
 type View = { kind: 'loading' } | { kind: 'empty' } | { kind: 'choose' } | { kind: 'board'; board: EditingBoard }
 type Dialog = 'create' | 'rename' | 'delete' | null
-// 取り消し・やり直しで戻す先。配置を変える前の配置と選択
 type Moment = { items: Item[]; selected: Set<number> }
 
-// 表示の位置と倍率は、操作が止まってこれだけ経ったら保存する（FR-704）。ホイール1刻みごとには保存しない
 const VIEW_SETTLE = 300
 
-// 不透明度の範囲（FR-707）。src-tauri/src/settings.rs の OPACITY と同じ
 const OPACITY_MIN = 30
 const OPACITY_MAX = 100
 
-// 画像を出す配置の画像 ID。ゴミ箱・見つからない・削除された画像は枠だけなので含めない
 const shownImages = (items: Item[]) => [
   ...new Set(items.filter((i) => i.source.status === 'available').map((i) => i.source.image_id!)),
 ]
 
-// 画像 ID から元画像のパス。読めなかった画像は空のパスにする
 const locate = async (ids: number[]): Promise<Record<number, string>> =>
   Object.fromEntries(
     await Promise.all(
@@ -58,7 +52,6 @@ const locate = async (ids: number[]): Promise<Record<number, string>> =>
     ),
   )
 
-// アイデアボードの専用ウィンドウ。ギャラリーの画面とは別に、開くときに読み込む（FR-711）
 export default function BoardApp() {
   const [session, setSession] = useState(0)
   const [boards, setBoards] = useState<BoardSummary[]>([])
@@ -67,25 +60,18 @@ export default function BoardApp() {
   const [error, setError] = useState<string | null>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, scale: 1 })
-  // 画面に描く前の、最新の表示。続けて届くホイールと、保存に使う
   const viewNow = useRef(viewport)
-  // 表示の保存を待っているタイマー
   const viewTimer = useRef<number>(undefined)
   const [selected, setSelected] = useState<Set<number>>(new Set())
-  // 追加した配置。キャンバスがこれを全部見える表示にしたら null に戻す
   const [fit, setFit] = useState<number[] | null>(null)
   const fitted = useCallback(() => setFit(null), [])
-  // 画像 ID から元画像のパス
   const [paths, setPaths] = useState<Record<number, string>>({})
-  // 最後に保存できた revision。次の保存はこれより1つ大きい値で送る。失敗では進めない
   const revision = useRef(0)
   const [save, setSave] = useState<SaveState>({ kind: 'saved' })
   const queue = useRef(
     saveQueue<{ edit: Edit; snapshot: Snapshot }>(async ({ edit, snapshot }) => {
       const saved = await invoke<EditingBoard>('save_board', { edit, revision: revision.current + 1, snapshot })
       revision.current = saved.board.revision
-      // 取り消しで戻した配置は、外したときの画像の状態を持っている。その間に画像が削除されていたら、
-      // Rust が DB から返した状態に合わせて枠にする。配置は、保存中に重ねた変更を消さないよう画面のままにする
       const sources = new Map(saved.board.items.map((i) => [i.id, i.source]))
       const stale = (i: Item) => sources.has(i.id) && sources.get(i.id)!.status !== i.source.status
       setView((v) =>
@@ -104,13 +90,9 @@ export default function BoardApp() {
       )
     }, setSave),
   ).current
-  // 閉じる・終了・追加の保存待ちの間（held）と、追加の後に開き直す間・ドロップを保存する間（revealing）は編集を受け付けない。
-  // 受け付けると、Rust が保存を確かめた後の変更が、閉じたボードや終わった編集へ送られて消える
   const held = useRef(false)
   const revealing = useRef(0)
   const locked = useCallback(() => held.current || revealing.current > 0, [])
-  // 取り消し・やり直しの履歴（FR-702）。今のボードを開いている間だけ持ち、ボードを切り替えると捨てる。
-  // ウィンドウを閉じると画面ごと破棄されるので、そこでも残らない
   const history = useRef<{ past: Moment[]; future: Moment[] }>({ past: [], future: [] })
   useFlush(async () => {
     settleView()
@@ -118,10 +100,7 @@ export default function BoardApp() {
     await queue.flush()
   })
 
-  // ウィンドウの表示（FR-705、FR-707）。Rust が保存してウィンドウに当て終えた値を applied に持ち、
-  // 失敗したら画面をそこへ戻す。スライダーを動かす間は続けて届くので、配置と同じく1つずつ送る
   const [display, setDisplay] = useState<BoardDisplay>({ always_on_top: false, opacity: OPACITY_MAX })
-  // 隠すモード（FR-513）。開いたときに設定から読み、その後は hide-mode で受け取る
   const [hideMode, setHideMode] = useState(false)
   const applied = useRef(display)
   const displayQueue = useRef(
@@ -149,7 +128,6 @@ export default function BoardApp() {
   const latest = useRef(view)
   latest.current = view
 
-  // 配置と表示をまとめて保存のキューに入れる。表示だけの保存を待っていたら、ここに含めて取り消す
   function commit(edit: Edit, items: Item[]) {
     clearTimeout(viewTimer.current)
     viewTimer.current = undefined
@@ -162,7 +140,6 @@ export default function BoardApp() {
     })
   }
 
-  // 待っている表示の保存を、今キューに入れる。閉じる・切り替えの前の保存待ちに含めるため
   function settleView() {
     if (viewTimer.current === undefined) return
     const v = latest.current
@@ -171,7 +148,6 @@ export default function BoardApp() {
   const settleRef = useRef(settleView)
   settleRef.current = settleView
 
-  // 表示の位置と倍率を変える（FR-703）。保存は、操作が止まってから1度だけ送る
   const look = useCallback(
     (update: (viewport: Viewport) => Viewport) => {
       if (locked()) return
@@ -182,7 +158,6 @@ export default function BoardApp() {
     },
     [locked],
   )
-  // ウィンドウを破棄するときに、タイマーを残さない
   useEffect(() => () => clearTimeout(viewTimer.current), [])
   const summary = boards.find((b) => b.id === current?.id)
 
@@ -193,7 +168,6 @@ export default function BoardApp() {
     return list
   }
 
-  // added はギャラリーから今追加した配置。追加も取り消せるよう、追加する前の配置を履歴に積む（FR-702）
   function show(board: EditingBoard, added: number[] = []) {
     const before = latest.current
     if (before.kind !== 'board' || before.board.board.id !== board.board.id) history.current = { past: [], future: [] }
@@ -213,8 +187,6 @@ export default function BoardApp() {
     revision.current = board.board.revision
   }
 
-  // 開けたかを返す。開けなければ今の表示のままエラーを出す。
-  // 今のボードを保存できなければ切り替えない（FR-704）。失敗は保存の状態に出す
   async function open(id: number, s = session, added: number[] = []) {
     setError(null)
     settleView()
@@ -232,7 +204,6 @@ export default function BoardApp() {
     }
   }
 
-  // ギャラリーから追加したボードを開き、追加分を選んで全部見える表示にする（FR-701）。追加がなければ false。
   // 開いたときの分は1度だけ受け取る。開発時の StrictMode が開く処理を2回流しても、2回目に追加を失わないため
   const mounted = useRef<Promise<Added | null>>(null)
   async function reveal(s: number, onMount = false) {
@@ -242,7 +213,6 @@ export default function BoardApp() {
     if (await open(added.board_id, s, added.placements)) setFit(added.placements)
     return true
   }
-  // 追加の後に開き直し終わるまで、編集を止める。Rust の release はこれより先に届く
   async function revealAfterAdd() {
     revealing.current++
     try {
@@ -256,12 +226,10 @@ export default function BoardApp() {
   const revealRef = useRef(reveal)
   revealRef.current = reveal
 
-  // 開いただけでは空のボードを作らない
   useEffect(() => {
     reload()
       .then(async (list) => {
         if (await reveal(list.session, true)) return
-        // 最後のボードを開けなければ、ほかのボードを選べるよう選択画面にする
         if (list.last_board_id !== null && (await open(list.last_board_id, list.session))) return
         setView({ kind: list.boards.length ? 'choose' : 'empty' })
       })
@@ -269,39 +237,28 @@ export default function BoardApp() {
         setError(String(e))
         setView({ kind: 'choose' })
       })
-    // ウィンドウには Rust が開くときに当てている。ここでは操作部品に同じ値を出す
     invoke<Settings>('load_settings').then(({ board_window: { always_on_top, opacity }, hide_mode }) => {
       applied.current = { always_on_top, opacity }
       setDisplay(applied.current)
       setHideMode(hide_mode)
     })
-    // 開いている間の追加。ボードが増えたかもしれないので一覧も読み直す
     const unlisten = [
       getCurrentWindow().listen('board-reveal', () => revealAfterAdd()),
-      // Rust の保存待ちが終わった（遷移を中止した、または追加し終えた）。ギャラリー宛ての release では戻さない
       getCurrentWindow().listen('release', () => (held.current = false)),
-      // ギャラリーで画像を削除・復元・移動した、または差分検出が終わった
       getCurrentWindow().listen('images-changed', () => refreshRef.current().catch((e) => setError(String(e)))),
       getCurrentWindow().listen<{ from: number; to: Source }[]>('board-replaced', (e) => replaceRef.current(e.payload)),
-      // メニューバーの「隠すモード」（FR-513）。描き方だけを変え、配置と保存する中身は変えない
       getCurrentWindow().listen<boolean>('hide-mode', (e) => setHideMode(e.payload)),
     ]
     return () => unlisten.forEach((p) => p.then((f) => f()))
-    // 開いたときに1度だけ読む
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const items = view.kind === 'board' ? view.board.board.items : null
-  // 元画像のパスは Rust が DB から組み立てる。ゴミ箱・見つからない・削除された画像は枠だけを出す。
-  // 読めなかった画像も空のパスとして覚え、読み直しを繰り返さない
   useEffect(() => {
     const ids = shownImages(items ?? []).filter((id) => !(id in paths))
     if (ids.length) locate(ids).then((found) => setPaths((p) => ({ ...p, ...found })))
   }, [items, paths])
 
-  // ギャラリーでの削除・復元・移動・名前変更を、開いているボードに反映する（FR-104、FR-511）。
-  // 元画像の状態は利用者の編集ではないので、apply を通さず履歴にも載せない。取り消しで前の状態の画像を
-  // 出さないよう、履歴の中の配置も今の状態にする。配置そのものは変えないので保存もしない
   async function refresh() {
     const v = latest.current
     if (v.kind !== 'board') return
@@ -311,9 +268,7 @@ export default function BoardApp() {
     const found = await invoke<Source[]>('board_sources', { session: v.board.edit.library_session, ids })
     const sources = new Map(found.map((s) => [s.id, s]))
     const renew = (items: Item[]) => items.map((i) => ({ ...i, source: sources.get(i.source.id) ?? i.source }))
-    // 移動や名前変更で場所が変わるので、パスも引き直す。枠と同時に替えて、前の場所を読みに行かせない
     const located = await locate(shownImages(renew(v.board.board.items)))
-    // 待つ間に積まれた操作にも当てるので、履歴はここで読み直す
     const { past, future } = history.current
     const renewAll = (list: Moment[]) => list.map((m) => ({ ...m, items: renew(m.items) }))
     history.current = { past: renewAll(past), future: renewAll(future) }
@@ -327,9 +282,6 @@ export default function BoardApp() {
   const refreshRef = useRef(refresh)
   refreshRef.current = refresh
 
-  // ギャラリーで1枚にまとめ（FR-610）、配置の元画像を置き換えた。Rust は DB の配置を置き換えて編集を終えているので、
-  // 開き直して読む。置き換えは利用者の編集ではないので履歴に積まない。取り消しで置き換える前の画像に戻して保存を
-  // 断られないよう、履歴の中の配置も同じ計算で置き換える。開き直すまでは編集を止める
   async function replace(replaced: { from: number; to: Source }[]) {
     const v = latest.current
     if (v.kind !== 'board') return
@@ -352,15 +304,12 @@ export default function BoardApp() {
   const replaceRef = useRef(replace)
   replaceRef.current = replace
 
-  // 配置を画面に出して保存する（FR-704）。保存中も失敗しても、変えた状態のまま見せる
   function put({ edit, board }: EditingBoard, items: Item[]) {
     setView({ kind: 'board', board: { edit, board: { ...board, items } } })
     commit(edit, items)
-    // 削除の確認と選択画面に出す件数を合わせる。一覧は読み直さない
     setBoards((list) => list.map((b) => (b.id === board.id ? { ...b, placement_count: items.length } : b)))
   }
 
-  // 配置を変える操作は、すべてここを通す（FR-702）。変える前の配置を履歴に積むので、ここを通せば取り消せる
   function apply(change: (items: Item[]) => Item[]) {
     if (view.kind !== 'board' || locked()) return
     history.current.past.push({ items: view.board.board.items, selected })
@@ -368,8 +317,6 @@ export default function BoardApp() {
     put(view.board, change(view.board.board.items))
   }
 
-  // 取り消し（past から）とやり直し（future から）。戻した結果も、ほかの変更と同じ保存のキューを通す。
-  // 外した配置は同じ配置 ID で送るので、Rust が同じ行を表示に戻す
   function travel(from: 'past' | 'future') {
     if (view.kind !== 'board' || locked()) return
     const moment = history.current[from].pop()
@@ -379,8 +326,6 @@ export default function BoardApp() {
     setSelected(moment.selected)
   }
 
-  // 一覧から運んだ画像を、落とした点を中心に置く（FR-713）。Rust が今の編集のまま保存して配置 ID を返すので、
-  // 先に保存待ちを流し切り、その間とコマンドの間は編集を止める。追加の前の配置を履歴に積み、取り消しの1操作にする
   async function dropImages(images: number[], at: Point) {
     const v = latest.current
     if (v.kind !== 'board' || locked()) return
@@ -391,7 +336,6 @@ export default function BoardApp() {
       try {
         await queue.flush()
       } catch {
-        // 保存の失敗は保存の状態に出ている
         return
       }
       const before = latest.current
@@ -422,12 +366,10 @@ export default function BoardApp() {
     }
   }
 
-  // 移動と拡大・縮小。ドラッグを終えたときに1度だけ届く
   function reshape(changed: Map<number, Geometry>) {
     apply((items) => items.map((i) => (changed.has(i.id) ? { ...i, geometry: changed.get(i.id)! } : i)))
   }
 
-  // 選んだ配置（選んでいなければすべての配置）を整列する（FR-709）。移動と同じ道で、取り消しの1操作にする
   function align() {
     if (view.kind !== 'board') return
     const all = view.board.board.items
@@ -435,14 +377,12 @@ export default function BoardApp() {
     reshape(arrange(new Map((picked.length ? picked : all).map((i) => [i.id, i.geometry]))))
   }
 
-  // 選んだ配置をボードから外す。スナップショットから外すだけで、元画像と同じ画像の別の配置は変わらない（FR-702）
   function discard() {
     if (locked()) return
     apply((items) => items.filter((i) => !selected.has(i.id)))
     setSelected(new Set())
   }
 
-  // 重なり順を変える（FR-702）。順序が変わらなければ、履歴にも保存にも残さない
   function reorder(to: Restack) {
     if (view.kind !== 'board') return
     const next = restack(view.board.board.items, selected, to)
@@ -454,7 +394,6 @@ export default function BoardApp() {
   }
 
   async function create(name: string) {
-    // 今のボードを保存できなければ新しいボードに移らない
     settleView()
     await queue.flush().catch(() => {
       throw '今のボードを保存できないため、新しいボードを作れません'
@@ -477,7 +416,6 @@ export default function BoardApp() {
     )
   }
 
-  // 失敗したら今のボードを開いたままエラーを出す
   async function remove() {
     setDialog(null)
     try {

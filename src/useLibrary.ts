@@ -6,18 +6,12 @@ import type { Failed, Result } from './StatusbarResult'
 
 const EMPTY: Gallery = { images: [], categories: [], tags: [] }
 
-// 開いているライブラリの一覧（画像・カテゴリ・タグ、ゴミ箱、見つからない画像）と、一覧だけを変える操作。
-// 選択や絞り込みも一緒に変える操作（ゴミ箱、タグの統合と削除など）は Gallery に置き、update で一覧を変える。
-// 別々に state を変えると、消えた画像を選んだままの画面が一度描かれるため
 export function useLibrary(report: (result: Result) => void) {
   const [data, setData] = useState(EMPTY)
-  // ゴミ箱の画像（FR-511）
   const [trash, setTrash] = useState<Image[]>([])
-  // 見つからない画像（FR-104）
   const [missing, setMissing] = useState<Image[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  // 読み直した画像を返す。読めなければ空。起動時の effect から呼ぶので、参照を変えない
   const reload = useCallback(async () => {
     try {
       const g = await invoke<Gallery>('load_gallery')
@@ -50,7 +44,6 @@ export function useLibrary(report: (result: Result) => void) {
     }
   }, [])
 
-  // 移した画像のカテゴリとファイル名を手元の値に反映し、移せなかった画像をファイル名で返す
   function applyMoved(r: Assigned, category: number | null) {
     setData((d) => moveImages(d, r.moved, category))
     return named(r.failed, data.images)
@@ -58,7 +51,6 @@ export function useLibrary(report: (result: Result) => void) {
 
   const assign = (targets: number[], category: number | null) => assignEach([{ category, ids: targets }])
 
-  // 移す先ごとに移し、結果はまとめて1つ出す。「1つ上のカテゴリへ移す」（FR-416）で、揃っていない画像をそれぞれの親へ移すため
   async function assignEach(groups: { category: number | null; ids: number[] }[]) {
     let moved = 0
     const failed: Failed = []
@@ -80,7 +72,6 @@ export function useLibrary(report: (result: Result) => void) {
     setData((d) => editImages(d, [id], (i) => ({ ...i, rating })))
   }
 
-  // reading を渡すと読み仮名（FR-418）も変える。名前を先に変え、失敗したら読み仮名は変えない
   async function renameCategory(id: number, name: string, reading?: string) {
     await invoke('rename_category', { id, name })
     const nfc = name.normalize('NFC')
@@ -107,7 +98,6 @@ export function useLibrary(report: (result: Result) => void) {
 
   async function collapseCategories(ids: number[], collapsed: boolean) {
     setData((d) => editCategories(d, ids, (c) => ({ ...c, collapsed })))
-    // 開閉を覚えられなくても操作は続けられるので、知らせるだけにする
     await invoke('set_categories_collapsed', { ids, collapsed }).catch((e) =>
       report({ kind: 'error', message: `カテゴリの開閉を保存できません（${e}）` }),
     )
@@ -131,7 +121,6 @@ export function useLibrary(report: (result: Result) => void) {
     report({ kind: 'deleted', name, moved: r.moved.length })
   }
 
-  // カテゴリの統合（FR-417）。子カテゴリの付け替えと削除が入り組むので、一覧は読み直す
   async function mergeCategory(id: number, into: number) {
     const nameOf = (c: number) => data.categories.find((x) => x.id === c)?.name ?? ''
     let r: MergedCategory
@@ -143,7 +132,6 @@ export function useLibrary(report: (result: Result) => void) {
     }
     const failed = named(r.failed, data.images)
     await reload()
-    // 消えたカテゴリにあったゴミ箱の画像は、元のカテゴリが消えた印が付く
     await reloadTrash()
     if (r.error !== null) {
       report({ kind: 'error', message: `「${nameOf(id)}」を統合しきれません（${r.error}）`, failed })

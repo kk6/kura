@@ -9,12 +9,9 @@ import './Board.css'
 
 const NEW = 'new'
 
-// 「ボードに追加」の追加先を選ぶダイアログ（FR-701）。ギャラリーが開くときに読み込む。
-// 「追加」を押すまではボードを作らない。追加すると Rust がボードを専用ウィンドウで開いて手前に出す
 export default function AddDialog({ images, onClose }: { images: number[]; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [boards, setBoards] = useState<Boards | null>(null)
-  // 選んだボードの id。NEW は名前を付けた新しいボード
   const [choice, setChoice] = useState<string>('')
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -26,7 +23,6 @@ export default function AddDialog({ images, onClose }: { images: number[]; onClo
       (list) => {
         setBoards(list)
         setName(defaultName(list.boards.map((b) => b.name)))
-        // ボードを開いていれば、それが最後に使ったボード。最後のボードが消えていれば、最近更新したボード
         const last = list.boards.find((b) => b.id === list.last_board_id) ?? list.boards[0]
         setChoice(last ? String(last.id) : NEW)
       },

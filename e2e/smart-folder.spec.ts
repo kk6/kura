@@ -13,7 +13,6 @@ test('今の絞り込みと並べ替えをスマートフォルダに保存し�
   const save = page.getByRole('button', { name: 'スマートフォルダとして保存…' })
   const title = page.locator('.toolbar__title')
 
-  // 絞り込みも並べ替えも初期のままなら、保存するものがないので出さない。1つもない間は見出しも出さない
   await expect(save).toBeHidden()
   await expect(sidebar.getByRole('heading', { name: 'スマートフォルダ' })).toBeHidden()
 
@@ -39,12 +38,10 @@ test('今の絞り込みと並べ替えをスマートフォルダに保存し�
   await expect(title).toHaveText('ポーズのあおり')
   await page.screenshot({ path: 'test-results/smart-folder-sidebar.png' })
 
-  // 絞り込みを変えると、開いている見た目を外す
   await sidebar.getByRole('button', { name: /^すべての画像/ }).click()
   await expect(folder('ポーズのあおり')).toHaveAttribute('aria-current', 'false')
   await expect(title).toHaveText('すべての画像')
 
-  // 開き直すと絞り込みは初期に戻り、スマートフォルダは残る
   await openGallery(page)
   await expect(status).not.toContainText('/ 2000枚')
   await expect(sort).toHaveValue('imported')
@@ -72,14 +69,12 @@ test('今の絞り込みと並べ替えをスマートフォルダに保存し�
   await expect(confirm).toContainText('「あおり」を削除します。画像は変わりません。')
   await confirm.getByRole('button', { name: '削除する' }).click()
   await expect(sidebar.getByRole('heading', { name: 'スマートフォルダ' })).toBeHidden()
-  // 絞り込みはそのまま残る
   await expect(status.locator('span').first()).toHaveText(count)
   expect(errors).toEqual([])
 })
 
 test('条件のタグやカテゴリが消えていたら、外して開きステータスバーで知らせる', async ({ page }) => {
   await page.goto('/')
-  // タグ 99 とカテゴリ 99 はモックのライブラリにない
   await page.evaluate(() =>
     sessionStorage.setItem(
       'mock.smartFolders',

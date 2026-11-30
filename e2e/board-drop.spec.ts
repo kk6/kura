@@ -6,7 +6,6 @@ import { openGallery, thumb } from './gallery-helpers'
 const IMAGE_DRAG = 'application/x-kura-images'
 
 // 一覧とボードは別のウィンドウなので、Playwright ではウィンドウをまたいで運べない。
-// 一覧がつかんだときに入れるデータと、ボードが落とされたデータを受けたときの動きを、それぞれ確かめる
 const transfer = (page: Page, data?: string) =>
   page.evaluateHandle(
     ([type, data]) => {
@@ -27,7 +26,6 @@ test('一覧から運んだ画像を落とした点に置いて選び、ドロ�
   const before = (await stored(page)).items
   const selectedItems = canvas.locator('.board__item--selected')
 
-  // 1枚なら、画像の中心が落とした点に来る
   const at = { x: area.x + area.width * 0.75, y: area.y + area.height * 0.6 }
   await dropOn(canvas, await transfer(page, JSON.stringify([5])), at)
   await expect(items).toHaveCount(2)
@@ -38,7 +36,6 @@ test('一覧から運んだ画像を落とした点に置いて選び、ドロ�
   await expect(page.getByRole('status')).toHaveText('保存済み')
   const one = (await stored(page)).items
 
-  // 複数ならまとめて置き、追加分だけを選ぶ
   await dropOn(canvas, await transfer(page, JSON.stringify([6, 7])), { x: area.x + 100, y: area.y + 100 })
   await expect(items).toHaveCount(4)
   await expect(selectedItems).toHaveCount(2)

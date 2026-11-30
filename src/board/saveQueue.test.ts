@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { saveQueue, type SaveState } from './saveQueue'
 
-// 応答を手で返せる保存。送った順に記録する
 function fakeSend() {
   const sent: number[] = []
   const calls: { resolve: () => void; reject: (e: unknown) => void }[] = []
@@ -71,7 +70,6 @@ describe('saveQueue', () => {
     await tick()
     calls[0].reject('readonly')
     await expect(flushed).rejects.toBe('readonly')
-    // 残した変更は次の flush でもう一度送る
     const again = q.flush()
     await tick()
     calls[1].resolve()
@@ -98,8 +96,6 @@ describe('saveQueue', () => {
     expect(states.at(-1)).toEqual({ kind: 'saved' })
   })
 
-  // 保存の応答と同じ回のマイクロタスクで変更が来る場合。何段後に来ても同じに動くことを確かめる
-  // （.claude/skills/verify-board-save の反例）
   const later = (depth: number, f: () => void) => {
     let p = Promise.resolve()
     for (let i = 0; i < depth; i++) p = p.then(() => {})
@@ -126,7 +122,6 @@ describe('saveQueue', () => {
 
   it('flush を待つ間に来た変更も、保存し終えてから flush が終わる', async () => {
     const { send, calls } = fakeSend()
-    // 1 を保存し終えたと知らせた、その同じ塊で 2 を足す
     const q = saveQueue(send, (s) => {
       if (s.kind === 'saved' && calls.length === 1) q.push(2)
     })

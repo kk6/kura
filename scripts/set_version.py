@@ -1,9 +1,3 @@
-"""アプリのバージョンを、バージョンを持つファイルすべてで書き換える。
-
-使い方: npm run version:set -- 0.2.0
-食い違いは npm run lint（scripts/check-docs.mjs）が見つける。
-"""
-
 import re
 import sys
 from pathlib import Path
@@ -29,7 +23,6 @@ VERSION = re.compile(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
 def set_version(root: Path, version: str) -> None:
     if not VERSION.fullmatch(version):
         raise ValueError(f"バージョンの形が正しくない: {version}（例: 0.2.0）")
-    # 全部の置き換えを確かめてから書く。途中で止まって一部だけ変わるのを避ける
     texts: dict[str, str] = {}
     for name, pattern in TARGETS:
         text = texts.get(name) or (root / name).read_text(encoding="utf-8")

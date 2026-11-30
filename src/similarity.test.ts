@@ -11,7 +11,6 @@ const similar = (base: number | null, rows: [number, number, number][]): Similar
 })
 
 describe('rankSimilar', () => {
-  // 1 が基準。2 は内容だけ、3 は構図だけが似ている
   const s = similar(1, [
     [1, 0, 0],
     [2, 2, -1],
@@ -87,7 +86,6 @@ describe('changeWeight', () => {
 })
 
 describe('rankSimilar（ポーズの重みを足した3本）', () => {
-  // 1 が基準。2 は似たポーズ、3 は人物がいない（ポーズは平均の0）、4 は似ていないポーズ。内容と構図は同じ
   const s: Similar & { base: number } = {
     base: 1,
     aspects: ['content', 'composition', 'pose'],

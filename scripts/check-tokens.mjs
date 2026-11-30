@@ -1,4 +1,3 @@
-// 画面のコードが tokens.css の変数だけを使っているかを調べる（CLAUDE.md「画面の決まり」）
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 

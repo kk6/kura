@@ -8,10 +8,8 @@ export function slug(text: string) {
     .replace(/ /g, '-')
 }
 
-// ガイドの相対リンクの置き換え先。docs/user-guide.md からの道筋を GitHub の URL にする（NFR-14）
 const REPOSITORY_DOCS = 'https://github.com/kk6/kura/blob/main/docs/'
 
-// docs/user-guide.md を HTML にする（NFR-14）。images はビルドで入れた画像の、docs/images/ からの道筋と URL
 export function renderGuide(markdown: string, images: Record<string, string>) {
   const urls = new Map(Object.entries(images).map(([path, url]) => [path.split('/').pop()!, url]))
   const used = new Map<string, number>()

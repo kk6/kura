@@ -2,19 +2,14 @@ import { type Filter, NO_FILTER } from './filter'
 import type { Category, Tag } from './galleryTypes'
 import { SORTS, type SortKey } from './sort'
 
-// src-tauri/src/smart_folder.rs の SmartFolder。filter は writeSmartFolder の JSON
 export type SmartFolder = { id: number; name: string; filter: string }
 
-// スマートフォルダに保存するもの（FR-510）。children（子カテゴリを含めるか、FR-516）はアプリ全体の設定だが、
-// 同じ絞り込みにするために一緒に持つ。類似画像検索の結果と隠すモード（FR-513）は持たない
 export type Saved = { filter: Filter; sort: SortKey; children: boolean }
 
 export const writeSmartFolder = (saved: Saved) => JSON.stringify(saved)
 
 const ids = (v: unknown): number[] => (Array.isArray(v) ? v.filter((x) => typeof x === 'number') : [])
 
-// 絞り込みの項目が後で増えても古い JSON を読めるよう、足りない項目と形の違う項目は初期値で埋める。
-// 消えたタグとカテゴリは外し、外した数を dropped で返す（ステータスバーで知らせる）
 export function readSmartFolder(json: string, categories: Category[], tags: Tag[]): { saved: Saved; dropped: number } {
   let raw: { filter?: Record<string, unknown>; sort?: unknown; children?: unknown } = {}
   try {

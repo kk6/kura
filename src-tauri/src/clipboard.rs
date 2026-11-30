@@ -7,7 +7,6 @@ use image::{ImageFormat, ImageReader};
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypePNG};
 use objc2_foundation::NSData;
 
-/// path の画像を PNG にする。元のファイルは読むだけで変えない
 fn png(path: &Path) -> Result<Vec<u8>, String> {
     let image = ImageReader::open(path)
         .and_then(|r| r.with_guessed_format())
@@ -21,7 +20,6 @@ fn png(path: &Path) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// path の画像をクリップボードに写す。前の中身は消える
 pub fn copy_image(path: &Path) -> Result<(), String> {
     let data = NSData::from_vec(png(path)?);
     let board = NSPasteboard::generalPasteboard();
@@ -39,7 +37,6 @@ pub fn copy_image(path: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    // 本物のクリップボードを書き換えないよう、PNG にするところだけを確かめる
     #[test]
     fn jpeg_を_png_にして写す() {
         let dir = tempfile::tempdir().unwrap();

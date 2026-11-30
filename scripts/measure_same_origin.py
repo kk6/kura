@@ -31,7 +31,6 @@ def content_model() -> str:
 
 
 def vectors(pairs: Path, db: Path) -> dict[str, dict[str, array]]:
-    """{写真の番号: {original か変形の名前: ベクトル}} を返す。"""
     con = sqlite3.connect(f"{db.resolve().as_uri()}?immutable=1", uri=True)
     model = content_model()
     out: dict[str, dict[str, array]] = {}
@@ -56,7 +55,6 @@ def vectors(pairs: Path, db: Path) -> dict[str, dict[str, array]]:
 
 
 def dot(a: array, b: array) -> float:
-    # ベクトルは長さ1で保存しているので、内積がコサイン類似度になる
     return sum(x * y for x, y in zip(a, b))
 
 
@@ -80,7 +78,6 @@ def report(vecs: dict[str, dict[str, array]]) -> str:
         for name, x in v.items():
             if name != "original":
                 same.setdefault(name, []).append((dot(v["original"], x), g))
-    # 見本の写真に中身が同じファイルがあると、ベクトルも同じになる。同じ写真なので別の写真どうしに数えない
     other = [
         (dot(vecs[a]["original"], vecs[b]["original"]), a, b)
         for a, b in combinations(sorted(vecs), 2)

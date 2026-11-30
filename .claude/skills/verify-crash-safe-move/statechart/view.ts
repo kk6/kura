@@ -39,6 +39,6 @@ export const step = (a: string, f: any, t: any) => {
     case "Recover": return t.pc === "settle" ? "予定が残っているので片付ける" : "予定がないので何もしない";
     case "Reopen": return "利用者がライブラリを開き直す";
     case "Crash": return f.pc === "done" ? null : "アプリが落ちる";
-    default: return null; // Done: the end state's stutter
+    default: return null;
   }
 };

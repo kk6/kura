@@ -5,7 +5,6 @@ const byId = new Map([1, 2, 3, 4, 5].map((id) => [id, { id }]))
 
 describe('showGroups', () => {
   it('組の画像を手元の一覧の画像に置き換え、2枚に満たなくなった組は外す', () => {
-    // 6 はゴミ箱へ移したなどで手元の一覧にない。[5, 6] の組は1枚になる
     expect(
       showGroups(
         [

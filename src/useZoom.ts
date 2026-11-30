@@ -1,24 +1,17 @@
 import { type MouseEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react'
 import { FIT, panView, type Size, type View, zoomViewAt } from './zoomView'
 
-// 拡大表示の ⌘＋、⌘−、虫眼鏡のボタンで変える倍率
 export const ZOOM_STEP = 1.25
 // ホイールのピンチ（ctrlKey 付き）の deltaY 1あたりの倍率の変わり方
 const PINCH_ZOOM = 0.01
-// 押してからドラッグとみなす動きの距離（px）。< > のボタンのクリックと区別する
 const PAN_START = 4
 
-// 拡大表示（FR-508）の中の倍率と位置。zoomed は拡大している画像で、拡大していなければ null。
-// 倍率はツールバーのスライダーとキーボードからも変えるので、表示（ZoomPanel）の外で持つ
 export function useZoom(zoomed: ({ id: number } & Size) | null) {
-  // 拡大表示の中の倍率と位置。画像の id ごとに持ち、前後の画像へ移ると枠に合わせた大きさ（FIT）に戻る
   const [zoomView, setZoomView] = useState<{ id: number; view: View } | null>(null)
-  // 拡大表示の枠（余白を除いた大きさ）。測るまでは null で、CSS だけで枠に合わせる
   const [frame, setFrame] = useState<Size | null>(null)
   const zoomRef = useRef<HTMLElement>(null)
 
   const view = zoomed && zoomView?.id === zoomed.id ? zoomView.view : FIT
-  // 倍率と位置を変える。イベントのリスナーから呼んでも古い値を使わないよう、前の値から計算する
   const changeView = (edit: (v: View, image: Size, frame: Size) => View) => {
     if (!zoomed || !frame) return
     const { id, width, height } = zoomed
@@ -28,7 +21,6 @@ export function useZoom(zoomed: ({ id: number } & Size) | null) {
   const changeViewRef = useRef(changeView)
   changeViewRef.current = changeView
 
-  // 枠の大きさを測る。ウィンドウや詳細パネルの開閉で変わる
   const zoomOpen = zoomed !== null
   useEffect(() => {
     const el = zoomRef.current
@@ -76,8 +68,6 @@ export function useZoom(zoomed: ({ id: number } & Size) | null) {
     }
   }, [zoomOpen])
 
-  // ドラッグで表示を動かす。PAN_START 以上動いたらドラッグとみなし、離した後のクリックを止める
-  // （< > のボタンの上から始めても、前後の画像へ移らないように）
   const pan = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   const [panning, setPanning] = useState(false)
   useEffect(() => {
@@ -106,7 +96,6 @@ export function useZoom(zoomed: ({ id: number } & Size) | null) {
     frame,
     changeView,
     zoomBy,
-    // 拡大表示の枠の要素に渡す
     section: {
       ref: zoomRef,
       onPointerDown: (e: ReactPointerEvent) => {

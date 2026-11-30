@@ -17,7 +17,6 @@ use crate::source::{self, Note};
 
 const THUMB_WIDTH: u32 = 320;
 
-/// 時刻は UNIX 時間のミリ秒で保存する
 pub(crate) fn millis(t: SystemTime) -> Result<i64, String> {
     Ok(t.duration_since(UNIX_EPOCH).map_err(err)?.as_millis() as i64)
 }
@@ -32,7 +31,6 @@ fn flatten(img: &DynamicImage) -> RgbImage {
     })
 }
 
-// shortcut: 代表色はサムネイルの平均の色。色での絞り込み（フェーズ4）で精度が足りなければ、最頻色（減色してから数える）にする
 fn average(img: &RgbImage) -> String {
     let mut sum = [0u64; 3];
     for p in img.pixels() {
@@ -45,7 +43,6 @@ fn average(img: &RgbImage) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// .kura/thumbs/<ハッシュ>.jpg に書く。ハッシュを名前にするので、取り込みが途中で失敗して残っても、次の取り込みで同じファイルを使える
 fn write_thumb(root: &Path, hash: &str, img: &RgbImage) -> Result<(), String> {
     let dir = library::thumbs_dir(root);
     fs::create_dir_all(&dir).map_err(err)?;
@@ -53,23 +50,17 @@ fn write_thumb(root: &Path, hash: &str, img: &RgbImage) -> Result<(), String> {
     let file = fs::File::create(&tmp).map_err(err)?;
     img.write_with_encoder(JpegEncoder::new_with_quality(BufWriter::new(file), 85))
         .map_err(|e| format!("サムネイルを書けません（{e}）"))?;
-    // 書きかけのサムネイルを見せないよう、書き終えてから正式な名前にする
     fs::rename(&tmp, library::thumb_path(root, hash)).map_err(err)
 }
 
 #[derive(Debug, PartialEq)]
 pub enum Outcome {
     Added(i64),
-    /// 同じ中身の画像（ゴミ箱を含む）の id
     Duplicate(i64),
-    /// 同じ中身の画像が未分類にあったので、取り込み先のカテゴリへ移した。その画像の id
     Moved(i64),
     Unsupported,
 }
 
-/// ライブラリの外の画像1枚を、category（None は未分類）のフォルダへコピーして登録する。
-/// 同じ中身の画像が未分類にあり category が指定されていれば、コピーせずにその画像を category へ移す（FR-204 の例外）
-/// 対応している形式なら、その形式。拡張子ではなく中身で判定する。拡張子と中身が食い違うファイルもブラウザやビューアーでは開けるため
 pub(crate) fn supported(bytes: &[u8]) -> Option<ImageFormat> {
     match image::guess_format(bytes) {
         Ok(f @ (ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP | ImageFormat::Gif)) => {
@@ -86,14 +77,12 @@ pub(crate) fn sha256(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// 画像を読んで分かること。サムネイルは render が書く
 pub(crate) struct Rendered {
     pub width: u32,
     pub height: u32,
     pub color: String,
 }
 
-/// 画像を読み、サムネイルを書いて、幅・高さ・代表色を返す。src はエラーの文言に使う
 pub(crate) fn render(
     root: &Path,
     bytes: &[u8],
@@ -123,7 +112,6 @@ pub(crate) fn render(
     })
 }
 
-/// 画像の行を足す。登録日時は今の時刻。返り値は新しい行の id
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn insert(
     conn: &Connection,
@@ -156,9 +144,6 @@ pub(crate) fn insert(
     Ok(conn.last_insert_rowid())
 }
 
-/// ライブラリの外の画像1枚を、category（None は未分類）のフォルダへコピーして登録する。
-/// 同じ中身の画像が未分類にあり category が指定されていれば、コピーせずにその画像を category へ移す（FR-204 の例外）。
-/// 新しく登録した画像には、src のダウンロード元の記録を元URLとして保存する（FR-208）。返り値の2つ目はその注意
 pub fn import(
     lib: &mut Library,
     src: &Path,
@@ -169,7 +154,6 @@ pub fn import(
         return Ok((Outcome::Unsupported, None));
     };
     let hash = sha256(&bytes);
-    // deleted_at を見ないので、ゴミ箱の画像とも重複を判定する
     if let Some((id, current, trashed)) = lib
         .conn
         .query_row(
@@ -180,7 +164,6 @@ pub fn import(
         .optional()
         .map_err(err)?
     {
-        // 未分類にある画像だけを移す。別のカテゴリとゴミ箱の画像は、利用者が置いた場所を変えないようスキップする
         if category.is_none() || current.is_some() || trashed {
             return Ok((Outcome::Duplicate(id), None));
         }
@@ -192,7 +175,6 @@ pub fn import(
     }
 
     let rendered = render(&lib.root, &bytes, format, &hash, src)?;
-    // 重複を除いた後で読む。スキップした画像の元URLは変えないため
     let read = source::read(src);
     let meta = fs::metadata(src).map_err(err)?;
     let imported_at = millis(meta.modified().map_err(err)?)?;
@@ -240,23 +222,13 @@ pub fn import(
     Ok((Outcome::Added(id.get()), read.note))
 }
 
-/// 取り込まなかった理由
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Reason {
-    /// 同じ中身の画像（ゴミ箱を含む）がある。existing はその id
-    Duplicate {
-        existing: i64,
-    },
+    Duplicate { existing: i64 },
     Unsupported,
-    /// 対応していない形式なので、差分検出で `_未対応ファイル/` へ移した（FR-108）。to は移した先の絶対パス
-    SetAside {
-        to: PathBuf,
-    },
-    /// 壊れた画像、読めないフォルダ、カテゴリにできない名前のフォルダなど
-    Error {
-        message: String,
-    },
+    SetAside { to: PathBuf },
+    Error { message: String },
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -269,14 +241,11 @@ pub struct Skipped {
 #[derive(Debug, Default, Serialize)]
 pub struct Report {
     pub added: usize,
-    /// 未分類から取り込み先のカテゴリへ移した枚数
     pub moved: usize,
     pub skipped: Vec<Skipped>,
-    /// 取り込めたが、ダウンロード元の記録を全部は保存できなかった画像（FR-208）
     pub source_notes: Vec<Note>,
 }
 
-/// parent の下にある、name と同名（正規化と大文字・小文字の違いは無視）のカテゴリ。なければ作る
 fn category_for(lib: &mut Library, parent: Option<i64>, name: &str) -> Result<i64, String> {
     let siblings = lib
         .conn
@@ -298,8 +267,6 @@ fn category_for(lib: &mut Library, parent: Option<i64>, name: &str) -> Result<i6
     }
 }
 
-/// paths から取り込む画像と取り込み先を集める。フォルダは parent の下のカテゴリにして、中身も同じように集める。
-/// 隠しファイル（. で始まるもの）とシンボリックリンクは飛ばす
 fn collect(
     lib: &mut Library,
     paths: &[PathBuf],
@@ -320,11 +287,9 @@ fn collect(
                 reason: Reason::Error { message },
             })
         };
-        // symlink_metadata はリンクをたどらない
         match fs::symlink_metadata(path) {
             Ok(m) if m.is_file() => files.push((path.clone(), parent)),
             Ok(m) if m.is_dir() => {
-                // 読めないフォルダのカテゴリを作らないよう、先に中身を読む
                 let children = fs::read_dir(path)
                     .and_then(|entries| entries.map(|e| e.map(|e| e.path())).collect())
                     .map_err(|e| format!("フォルダを読めません（{e}）"));
@@ -342,8 +307,6 @@ fn collect(
     }
 }
 
-/// ファイルとフォルダをまとめて取り込む（FR-201）。parent（None はルート直下と未分類）の下に取り込む。
-/// progress には (取り込み終えた数, 全体の数) を渡す。1枚ごとにロックを外すので、取り込み中も他のコマンドは DB を使える
 pub fn import_paths(
     current: &impl Access,
     paths: &[PathBuf],
@@ -358,7 +321,6 @@ pub fn import_paths(
     })?;
     progress(0, files.len());
     for (i, (src, category)) in files.iter().enumerate() {
-        // 閉じたライブラリは取り込み全体のエラー、1枚の取り込みのエラーはその画像のスキップにする
         let outcome = current.with(|lib| Ok(import(lib, src, *category)))?;
         let reason = match outcome {
             Ok((Outcome::Added(_), note)) => {
@@ -402,7 +364,6 @@ mod tests {
     use super::*;
     use crate::{category, library};
 
-    /// 元URLの注意を見ないテストのための import
     fn import(lib: &mut Library, src: &Path, category: Option<i64>) -> Result<Outcome, String> {
         super::import(lib, src, category).map(|(outcome, _)| outcome)
     }
@@ -423,7 +384,6 @@ mod tests {
         lib: Library,
     }
 
-    // KURA_TEST_DIR に exFAT などのボリュームを指定すると、そのファイルシステムで同じテストを流せる
     fn setup() -> Env {
         let dir = match std::env::var_os("KURA_TEST_DIR") {
             Some(base) => tempfile::tempdir_in(base).unwrap(),
@@ -439,7 +399,6 @@ mod tests {
 
     const MTIME: u64 = 1_600_000_000;
 
-    /// 取り込み元の画像をライブラリの外に作る。更新日時は MTIME 秒
     fn make(env: &Env, name: &str, w: u32, h: u32, color: [u8; 4], format: ImageFormat) -> PathBuf {
         let path = env.outside.path().join(name);
         RgbaImage::from_pixel(w, h, Rgba(color))
@@ -564,7 +523,6 @@ mod tests {
             assert_eq!(r.category_id, None);
             assert_eq!((r.width, r.height), (40, 30), "{name}");
             assert_eq!(r.file_size, fs::metadata(&src).unwrap().len() as i64);
-            // JPEG は非可逆なので赤に近ければよい
             let rgb = u32::from_str_radix(&r.color[1..], 16)
                 .unwrap()
                 .to_be_bytes();
@@ -696,7 +654,6 @@ mod tests {
             import(&mut env.lib, &b, None).unwrap(),
             Outcome::Duplicate(first)
         );
-        // 同じ取り込みの中で2回目に出てきた場合も同じ
         assert_eq!(
             import(&mut env.lib, &a, None).unwrap(),
             Outcome::Duplicate(first)
@@ -781,7 +738,6 @@ mod tests {
         let mut env = setup();
         let a = make(&env, "a.png", 4, 4, [1, 1, 1, 255], ImageFormat::Png);
         added(import(&mut env.lib, &a, None).unwrap());
-        // 大文字・小文字だけが違う名前も同名とみなす
         let b = make(&env, "A.png", 4, 4, [2, 2, 2, 255], ImageFormat::Png);
 
         let id = added(import(&mut env.lib, &b, None).unwrap());
@@ -790,7 +746,6 @@ mod tests {
         assert_eq!(files(&env.lib.root.join("_未分類")), ["A (2).png", "a.png"]);
     }
 
-    /// 幅 w・高さ h の JPEG を作り、orientation があれば Exif（APP1）に向きを書き込む
     fn make_jpeg(env: &Env, name: &str, w: u32, h: u32, orientation: Option<u8>) -> PathBuf {
         let path = make(env, name, w, h, [0, 0, 0, 255], ImageFormat::Jpeg);
         if let Some(o) = orientation {
@@ -823,7 +778,6 @@ mod tests {
         assert_eq!((r.width, r.height), (200, 400));
         let thumb = image::open(env.lib.root.join(format!(".kura/thumbs/{}.jpg", r.hash))).unwrap();
         assert_eq!((thumb.width(), thumb.height()), (200, 400));
-        // 元ファイルの中身は変えない（回すのは表示上だけ）
         assert_eq!(fs::read(env.lib.root.join("_未分類/a.jpg")).unwrap(), body);
     }
 
@@ -858,7 +812,6 @@ mod tests {
     fn コピーに失敗したらエラーにして登録も予定も残さない() {
         let mut env = setup();
         let pose = category::create(&mut env.lib, None, "ポーズ").unwrap();
-        // Finder でカテゴリのフォルダが消された
         fs::remove_dir(env.lib.root.join("ポーズ")).unwrap();
         let src = make(&env, "a.png", 4, 4, [0, 0, 0, 255], ImageFormat::Png);
 
@@ -869,7 +822,6 @@ mod tests {
         assert!(src.is_file());
     }
 
-    /// 取り込み元のフォルダの中身を作る。末尾が / ならフォルダ、それ以外は PNG
     fn tree(env: &Env, paths: &[&str]) {
         for (i, p) in paths.iter().enumerate() {
             let path = env.outside.path().join(p);
@@ -877,7 +829,6 @@ mod tests {
                 fs::create_dir_all(path).unwrap();
             } else {
                 fs::create_dir_all(path.parent().unwrap()).unwrap();
-                // 中身が重ならないよう、画像ごとに色を変える
                 let c = i as u8;
                 make(env, p, 4, 4, [c, c, c, 255], ImageFormat::Png);
             }
@@ -931,7 +882,6 @@ mod tests {
             .map(|s| {
                 let name = s.path.file_name().unwrap().to_string_lossy().into_owned();
                 let reason = match &s.reason {
-                    // 文言は確かめない
                     Reason::Error { .. } => Reason::Error {
                         message: String::new(),
                     },
@@ -986,7 +936,6 @@ mod tests {
         let mut env = setup();
         let pose = category::create(&mut env.lib, None, "Pose").unwrap();
         category::create(&mut env.lib, Some(pose), "ホ\u{309a}ーズ").unwrap();
-        // 大文字・小文字と正規化の違いは同名とみなす
         tree(&env, &["POSE/ポーズ/a.png", "POSE/b.png"]);
 
         let (lib, report) = run(env.lib, &[env.outside.path().join("POSE")], None);
@@ -1096,7 +1045,6 @@ mod tests {
         let env = setup();
         tree(&env, &["資料/a.png", "資料/c.png"]);
         let src = env.outside.path().join("資料");
-        // 同じ取り込みの中の2枚目、非対応の形式、壊れた画像
         fs::copy(src.join("a.png"), src.join("b.png")).unwrap();
         fs::write(src.join("d.heic"), b"\0\0\0\x18ftypheic\0\0\0\0mif1heic").unwrap();
         let body = fs::read(src.join("c.png")).unwrap();
@@ -1213,7 +1161,6 @@ mod tests {
             None,
             |done, total| {
                 seen.push((done, total));
-                // 1枚目の後に、2枚目の取り込み先のフォルダが Finder で消された
                 if done == 1 {
                     fs::remove_dir(root.join("資料/y")).unwrap();
                 }
@@ -1250,7 +1197,6 @@ mod tests {
     fn 登録の直前で止まった取り込みは起動時にファイルを残して予定を消す() {
         let env = setup();
         let src = make(&env, "a.png", 4, 4, [0, 0, 0, 255], ImageFormat::Png);
-        // コピーと rename は終わり、DB の登録の前に止まった状態
         fs::copy(&src, env.lib.root.join("_未分類/a.png")).unwrap();
         env.lib
             .conn
@@ -1264,7 +1210,6 @@ mod tests {
 
         let lib = library::open(&root).unwrap();
 
-        // 登録は差分検出（FR-104）が新しいファイルとして行う
         assert_eq!(pending(&lib), 0);
         assert_eq!(count(&lib), 0);
         assert!(root.join("_未分類/a.png").is_file());
@@ -1326,7 +1271,6 @@ mod tests {
             &source::tests::binary(&["https://example.com/first"]),
         );
         let (lib, _) = run(env.lib, &[with_url.clone(), without.clone()], None);
-        // 同じ中身で、別のダウンロード元の記録を持つファイル
         for src in [&with_url, &without] {
             source::tests::set(src, &source::tests::binary(&["https://example.com/second"]));
         }

@@ -29,7 +29,6 @@
   background: var(--color-text);
 }
 
-/* 押せることを下線で示す（.statusbar__link .status と同じ） */
 .statusbar__cancel {
   color: inherit;
   font: inherit;

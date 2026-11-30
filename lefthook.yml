@@ -1,4 +1,3 @@
-# コミットするファイルだけを整形・検査する。重いテストは CI に任せる
 pre-commit:
   parallel: true
   commands:

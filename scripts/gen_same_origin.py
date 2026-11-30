@@ -21,7 +21,6 @@ from pathlib import Path
 from PIL import Image, ImageEnhance, ImageOps
 
 EXTS = {".jpg", ".jpeg", ".png", ".webp"}
-# 変形以外の劣化を小さくするため、再圧縮の変形のほかは高い品質で保存する
 QUALITY = 95
 RECOMPRESS_QUALITY = 50
 
@@ -33,7 +32,6 @@ def scale(k):
 
 
 def crop(k):
-    # 中央より値が崩れやすい隅に寄せて切る。どの隅かは写真ごとに回す
     def f(im, i):
         w, h = round(im.width * k), round(im.height * k)
         x = (im.width - w) * (i % 2)

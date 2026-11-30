@@ -33,7 +33,6 @@ unsafe extern "C-unwind" fn should_terminate(
     NSApplicationTerminateReply::TerminateLater
 }
 
-/// 起動時にメインスレッドで1度だけ呼ぶ
 pub fn install(app: &AppHandle) {
     if APP.set(app.clone()).is_err() {
         return;

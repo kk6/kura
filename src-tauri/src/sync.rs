@@ -14,27 +14,19 @@ use crate::library::{self, err, Access, Library, UNCATEGORIZED_DIR, UNSUPPORTED_
 use crate::source::{self, Note};
 use crate::trash::{self, Done};
 
-/// 差分検出（FR-104）の結果
 #[derive(Debug, Default, PartialEq, Serialize)]
 pub struct Report {
-    /// 新しいファイルとして登録した枚数
     pub added: usize,
-    /// 見つからない画像と同じハッシュのファイルが別の場所にあったので、移動とみなした枚数
     pub moved: usize,
-    /// 同じ場所で中身が変わったので、行を更新した枚数
     pub updated: usize,
-    /// 新しく「見つからない」状態にした枚数
     pub missing: usize,
-    /// 見つからなかったファイルが元の場所に戻った枚数
     pub returned: usize,
     pub categories_added: usize,
     pub categories_removed: usize,
     pub skipped: Vec<Skipped>,
-    /// 登録できたが、ダウンロード元の記録を全部は保存できなかった画像（FR-208）
     pub source_notes: Vec<Note>,
 }
 
-/// ライブラリの中にあったファイル。dir と name は NFC にそろえたライブラリからの相対パス
 struct Found {
     dir: PathBuf,
     name: String,
@@ -46,10 +38,8 @@ struct Found {
 
 #[derive(Default)]
 struct Walk {
-    /// カテゴリのフォルダ。親が子より先に並ぶ
     dirs: Vec<PathBuf>,
     files: Vec<Found>,
-    /// 読めなかったフォルダ。この下のカテゴリと画像は変えない
     unreadable: Vec<PathBuf>,
     skipped: Vec<Skipped>,
 }
@@ -66,7 +56,6 @@ impl Walk {
         self.unreadable.iter().any(|u| path.starts_with(u))
     }
 
-    /// root の下の rel を見る。subdirs が false なら、フォルダを登録せずに知らせる（未分類の下）
     fn visit(&mut self, root: &Path, rel: &Path, subdirs: bool) {
         let abs = root.join(rel);
         let entries = match fs::read_dir(&abs).and_then(|e| e.collect::<Result<Vec<_>, _>>()) {
@@ -84,7 +73,6 @@ impl Walk {
         entries.sort_by(|a, b| a.0.cmp(&b.0));
         for (name, entry) in entries {
             let path = entry.path();
-            // file_type はシンボリックリンクをたどらない
             let meta = match entry.file_type().and_then(|t| Ok((t, entry.metadata()?))) {
                 Ok(m) => m,
                 Err(e) => {
@@ -97,7 +85,6 @@ impl Walk {
                 if rel.as_os_str().is_empty() && name == UNCATEGORIZED_DIR {
                     self.visit(root, &child, false);
                 } else if rel.as_os_str().is_empty() && name == UNSUPPORTED_DIR {
-                    // 対応していない形式のファイルを移した先（FR-108）。カテゴリにせず、中も知らせない
                     continue;
                 } else if !subdirs {
                     self.fail(path, "未分類の下のフォルダは登録しません".into());
@@ -134,31 +121,23 @@ impl Walk {
     }
 }
 
-/// 中身を確かめる必要があるファイル
 enum Work {
-    /// DB の行と同じ場所にあるが、サイズか更新日時が違う
     Changed {
         id: i64,
         hash: String,
         missing: bool,
     },
-    /// どの行にも当たらない。移動か新しい画像。category は置かれたフォルダのカテゴリ
-    New { category: Option<i64> },
+    New {
+        category: Option<i64>,
+    },
 }
 
-/// 1. のロックの中で決めたこと
 struct Plan {
     work: Vec<(Found, Work)>,
-    /// 実ファイルが見つからなかった行（ハッシュ → id）。ハッシュで移動先を探す
     gone: HashMap<String, i64>,
-    /// 対応するフォルダがなかったカテゴリ
     unmatched: Vec<i64>,
 }
 
-/// DB と実際のファイルの差分を検出して反映する（FR-104）。ファイルは動かさず、DB とサムネイルだけを書き換える。
-/// 途中で止まっても、もう一度流せば続きから同じ状態にそろう。
-/// 中身を読む必要があるファイルは1枚ごとにロックを外し、progress に (終えた数, 全体の数) を渡す。
-/// 差分検出の間も、画面が一覧を読んだり他の操作をしたりできるようにするため
 pub fn scan(lib: &impl Access, mut progress: impl FnMut(usize, usize)) -> Result<Report, String> {
     let root = lib.with(|l| Ok(l.root.clone()))?;
     let mut walk = Walk::default();
@@ -173,7 +152,6 @@ pub fn scan(lib: &impl Access, mut progress: impl FnMut(usize, usize)) -> Result
         unmatched,
     } = lib.with(|l| plan(l, &mut walk, &mut report))?;
 
-    // 2. 中身を読むのとサムネイルを作るのはロックの外で行い、DB を変えるときだけロックを取る
     let total = work.len();
     progress(0, total);
     for (i, (f, w)) in work.into_iter().enumerate() {
@@ -184,9 +162,7 @@ pub fn scan(lib: &impl Access, mut progress: impl FnMut(usize, usize)) -> Result
         progress(i + 1, total);
     }
 
-    // 3. 残った行を見つからないにし、フォルダがなくなったカテゴリを消す
     lib.with(|l| {
-        // タグやメモを失わないよう、行は消さない
         let now = millis(SystemTime::now())?;
         for id in gone.values() {
             report.missing += l
@@ -197,10 +173,9 @@ pub fn scan(lib: &impl Access, mut progress: impl FnMut(usize, usize)) -> Result
                 )
                 .map_err(err)?;
         }
-        // A：NotFound のときだけ子孫ごと消し、読めないだけのフォルダは残す
         for id in unmatched {
             let Ok(dir) = category::dir(l, Some(id)) else {
-                continue; // 親と一緒に消えた
+                continue;
             };
             if walk.under_unreadable(&dir) {
                 continue;
@@ -221,8 +196,6 @@ pub fn scan(lib: &impl Access, mut progress: impl FnMut(usize, usize)) -> Result
     Ok(report)
 }
 
-/// フォルダをカテゴリに対応させて新しいフォルダを登録し、画像の行と実際のファイルをパスで突き合わせる。
-/// サイズと更新日時が DB と同じファイルは、中身を読まずにここで済ませる
 fn plan(lib: &mut Library, walk: &mut Walk, report: &mut Report) -> Result<Plan, String> {
     let mut cats: Vec<(i64, String, Option<i64>)> = lib
         .conn
@@ -241,7 +214,6 @@ fn plan(lib: &mut Library, walk: &mut Walk, report: &mut Report) -> Result<Plan,
         };
         let name = dir.file_name().unwrap().to_string_lossy().into_owned();
         let free = |c: &&(i64, String, Option<i64>)| c.2 == parent && !matched.contains(&c.0);
-        // 大文字・小文字だけの違いは同じフォルダとみなす。Finder で名前の大文字・小文字だけを変えられるため
         let hit = cats
             .iter()
             .filter(free)
@@ -350,7 +322,6 @@ fn plan(lib: &mut Library, walk: &mut Walk, report: &mut Report) -> Result<Plan,
     })
 }
 
-/// ファイル1つの中身を確かめて反映する。ロックは DB を読み書きするときだけ取る
 fn apply(
     lib: &impl Access,
     root: &Path,
@@ -380,7 +351,6 @@ fn apply(
                 report.returned += missing as usize;
                 return Ok(());
             }
-            // 同じ場所で中身が変わった（B）。別の画像と同じ中身なら更新せず、古い行を見つからないにする
             if let Some(existing) = lib.with(|l| owner(l, &hash))? {
                 gone.insert(old, id);
                 skip(walk, Reason::Duplicate { existing });
@@ -400,7 +370,6 @@ fn apply(
                         params![hash, r.width, r.height, r.color, f.size, f.mtime, id],
                     )
                     .map_err(err)?;
-                // 同じロックの中で消す。forget_features は Result を返さないので、差分の確認の結果を変えない
                 l.forget_features(&old);
                 Ok(())
             })?;
@@ -422,9 +391,6 @@ fn apply(
                 return Ok(());
             }
             let r = import::render(root, &bytes, format, &hash, &f.path)?;
-            // 取り込み日時は、ローカルから取り込んだ画像と同じく元ファイルの更新日時。
-            // ロックを外していた間に同じ画像が取り込まれていれば、hash の一意制約で失敗してエラーとして知らせる。
-            // 元URL（FR-208）はライブラリの中のこのファイルから読み、画像の行と一緒に保存する
             let read = source::read(&f.path);
             lib.with(|l| {
                 let tx = l.conn.transaction().map_err(err)?;
@@ -456,7 +422,6 @@ fn errors_of(walk: &Walk) -> String {
         .join("、")
 }
 
-/// 同じハッシュの画像（ゴミ箱と見つからない画像を含む）の id
 fn owner(lib: &Library, hash: &str) -> Result<Option<i64>, String> {
     lib.conn
         .query_row("SELECT id FROM images WHERE hash = ?1", [hash], |r| {
@@ -466,7 +431,6 @@ fn owner(lib: &Library, hash: &str) -> Result<Option<i64>, String> {
         .map_err(err)
 }
 
-/// 見つかったファイルに合わせて行を更新し、見つからない状態を外す。category が Some なら移動として場所も更新する
 fn set_found(
     lib: &Library,
     id: i64,
@@ -488,8 +452,6 @@ fn set_found(
     .map_err(err)
 }
 
-/// カテゴリを子孫ごと消す。中に残った画像は未分類にし（見つからない状態になっている）、
-/// ゴミ箱の画像はカテゴリの削除（FR-404）と同じく元のカテゴリが消えた印を付ける。返り値は消したカテゴリの数
 fn remove_category(lib: &mut Library, id: i64) -> Result<usize, String> {
     let tx = lib.conn.transaction().map_err(err)?;
     tx.execute(
@@ -511,8 +473,6 @@ fn remove_category(lib: &mut Library, id: i64) -> Result<usize, String> {
     Ok(n)
 }
 
-/// 見つからない画像を DB から外す（FR-104）。行（タグの付き方と元URLを含む）とサムネイルを消す。
-/// 見つからない状態でない画像は外さずに failed に入れる
 pub fn forget(lib: &mut Library, ids: &[i64]) -> Result<Done, String> {
     let mut out = Done::default();
     for &id in ids {
@@ -567,7 +527,6 @@ pub(crate) mod tests {
         super::scan(&std::cell::RefCell::new(lib), |_, _| {})
     }
 
-    /// ライブラリの rel に、shade の色の 4x4 の PNG を Finder で置いたかのように書く
     pub(crate) fn png(lib: &Library, rel: &str, shade: u8) {
         let path = lib.root.join(rel);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -753,7 +712,6 @@ pub(crate) mod tests {
         png(&lib, "_未分類/a.png", 10);
         scan(&mut lib).unwrap();
         let a = id_of(&lib, "a.png");
-        // 計算し直せば実ファイルのハッシュに戻るので、戻らなければ計算していない
         lib.conn
             .execute("UPDATE images SET hash = 'stale' WHERE id = ?1", [a])
             .unwrap();
@@ -812,7 +770,6 @@ pub(crate) mod tests {
         assert_eq!(tags(&lib, a), 1);
         assert!(gallery::load(&lib).unwrap().images.is_empty());
         assert_eq!(gallery::missing(&lib).unwrap()[0].id, a);
-        // 二度目は数え直さない
         assert_eq!(scan(&mut lib).unwrap().missing, 0);
     }
 
@@ -961,7 +918,6 @@ pub(crate) mod tests {
             ]
         );
         assert_eq!(count(&lib, "images"), 2);
-        // 取り込みの例外（未分類の画像を移す）は使わない
         assert_eq!(row(&lib, a).category_id, None);
     }
 
@@ -992,7 +948,6 @@ pub(crate) mod tests {
             }
         );
         assert_eq!(tags(&lib, a), 1);
-        // ゴミ箱の画像は FR-404 と同じく、元のカテゴリが消えた印を付ける
         let (cat, deleted): (Option<i64>, bool) = lib
             .conn
             .query_row(
@@ -1139,7 +1094,6 @@ pub(crate) mod tests {
         let done = forget(&mut lib, &[a, b]).unwrap();
 
         assert_eq!(done.done, [a]);
-        // 見つかっている画像は外さない
         assert_eq!(done.failed[0].id, b);
         assert_eq!(count(&lib, "images"), 1);
         assert_eq!(count(&lib, "image_tags"), 0);
@@ -1199,7 +1153,6 @@ pub(crate) mod tests {
         png(&lib, "_未分類/b.png", 20);
         where_from(&lib, "_未分類/a.png", &["https://example.com/first"]);
         scan(&mut lib).unwrap();
-        // a と同じ中身のファイルを別の記録で置き、b は別の記録を付けてから移す
         fs::create_dir(lib.root.join("ポーズ")).unwrap();
         fs::copy(
             lib.root.join("_未分類/a.png"),

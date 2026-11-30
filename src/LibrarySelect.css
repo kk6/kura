@@ -41,7 +41,6 @@
   border-top: var(--border);
 }
 
-/* 見つからない項目だけ、右に「一覧から外す」を並べる */
 .select__row {
   display: flex;
   align-items: center;

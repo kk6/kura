@@ -18,7 +18,6 @@ const EMBEDDINGS: &str = "CREATE TABLE embeddings(
     PRIMARY KEY(hash, aspect, model)
 );";
 
-// status：0 人物なし、1 関節が足りない、2 ポーズあり。people は status が 2 のときだけ dim 個 × 人数
 const POSES: &str = "CREATE TABLE poses(
     hash TEXT NOT NULL,
     aspect TEXT NOT NULL,
@@ -39,7 +38,6 @@ fn status_code(s: PoseStatus) -> i64 {
     }
 }
 
-/// poses の1行を読む。決まりと違う行（知らない status、status と人数が合わない、長さが dim の倍数でない）は None
 fn pose_row(status: i64, people: &[u8], dim: usize) -> Option<Pose> {
     let status = match status {
         0 => PoseStatus::None,
@@ -57,7 +55,6 @@ fn pose_row(status: i64, people: &[u8], dim: usize) -> Option<Pose> {
     })
 }
 
-/// 値が観点の形に合わなければ、その理由
 fn misfit(a: &Aspect, v: &Value) -> Option<String> {
     match (a.kind, v) {
         (Kind::Vector, Value::Vector(v)) if v.len() != a.dim => Some(format!(
@@ -76,7 +73,6 @@ fn misfit(a: &Aspect, v: &Value) -> Option<String> {
     }
 }
 
-/// 特徴量の DB。kura.db と別のファイルにし、消えても計算し直せるものだけを置く（5.6）
 pub fn path(root: &Path) -> PathBuf {
     root.join(KURA_DIR).join("features.db")
 }
@@ -85,13 +81,11 @@ pub struct Store {
     conn: Connection,
 }
 
-/// 開けなかった理由。作り直してよいか（SQLite でない、壊れている、版が違う）で分ける
 enum Fault {
     Rebuild(String),
     Fail(String),
 }
 
-/// 開いた時点で中身が DB として読めないことを示すエラーか。I/O・ロック・権限のエラーでは作り直さない
 fn fault(e: rusqlite::Error) -> Fault {
     match e.sqlite_error_code() {
         Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => Fault::Rebuild(e.to_string()),
@@ -112,8 +106,6 @@ fn floats(b: &[u8]) -> Vec<f32> {
 }
 
 impl Store {
-    /// 開く。無ければ作る。SQLite でない・壊れている・版が違うときは、消して空で作り直す（1回だけ）。
-    /// check は「疑って開く」で、quick_check で途中のページまで確かめる
     pub fn open(root: &Path, check: bool) -> Result<Store, String> {
         let file = path(root);
         let why = match Store::try_open(&file, check) {
@@ -144,7 +136,6 @@ impl Store {
     fn try_open(file: &Path, check: bool) -> Result<Store, Fault> {
         let mut conn = Connection::open(file).map_err(fault)?;
         // EXCLUSIVE：kura.db と同じく、外付けドライブが外れたときに共有メモリの mmap で落ちないため。
-        // NORMAL：1枚ごとのコミットでディスクへの書き出しを待たない。失っても計算し直せる
         conn.execute_batch(
             "PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;",
         )
@@ -152,7 +143,6 @@ impl Store {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(fault)?;
-        // 版1（3a）からは poses を足すだけにし、embeddings の行を残す。内容と構図を計算し直さないため
         let create = match version {
             0 => format!("{EMBEDDINGS}{POSES}"),
             1 => POSES.to_string(),
@@ -177,8 +167,6 @@ impl Store {
         Ok(Store { conn })
     }
 
-    /// 1枚分を1つのトランザクションで書く。同じキーの行は置き換える。Vector は embeddings に、Pose は poses に書く。
-    /// 形が観点と合わない値（長さ、status と人数）があれば、何も書かずに Err
     pub fn put(
         &mut self,
         hash: &str,
@@ -212,7 +200,6 @@ impl Store {
         tx.commit().map_err(err)
     }
 
-    /// 観点ごとの、今のモデル名の正しい形の行がある画像のハッシュ。返り値は aspects と同じ順
     pub fn computed(&self, aspects: &[Aspect]) -> Result<Vec<HashSet<String>>, String> {
         // 2万件のハッシュを IN に並べると変数の上限に近づくので、全部を読んで突き合わせる
         let mut out = vec![HashSet::new(); aspects.len()];
@@ -260,7 +247,6 @@ impl Store {
         Ok(out)
     }
 
-    /// hash の画像に、aspects のすべてについて今のモデル名の行があるか。computed の1枚分
     pub fn has(&self, hash: &str, aspects: &[Aspect]) -> Result<bool, String> {
         for a in aspects {
             let found = match a.kind {
@@ -286,7 +272,6 @@ impl Store {
         Ok(true)
     }
 
-    /// vector の観点の、今のモデル名の行をすべて読む。pose の観点は Err
     pub fn load(&self, aspect: &Aspect) -> Result<Vec<(String, Vec<f32>)>, String> {
         if aspect.kind != Kind::Vector {
             return Err(format!("{} はベクトルの観点ではありません", aspect.aspect));
@@ -310,7 +295,6 @@ impl Store {
         Ok(out)
     }
 
-    /// pose の観点の、今のモデル名の正しい形の行をすべて読む
     pub fn load_poses(&self, aspect: &Aspect) -> Result<Vec<(String, Pose)>, String> {
         if aspect.kind != Kind::Pose {
             return Err(format!("{} はポーズの観点ではありません", aspect.aspect));
@@ -338,7 +322,6 @@ impl Store {
         Ok(out)
     }
 
-    /// hash の画像の、pose の観点の今のモデル名の行。ないか決まりと違う形なら None
     pub fn pose(&self, hash: &str, aspect: &Aspect) -> Result<Option<Pose>, String> {
         self.conn
             .query_row(
@@ -351,7 +334,6 @@ impl Store {
             .map_err(err)
     }
 
-    /// その画像の行を、観点とモデル名によらずすべて消す
     pub fn remove(&mut self, hash: &str) -> Result<(), String> {
         let tx = self.conn.transaction().map_err(err)?;
         for t in TABLES {
@@ -361,7 +343,6 @@ impl Store {
         tx.commit().map_err(err)
     }
 
-    /// keep にないハッシュの行と、aspects にない（観点, モデル名）の行を消す。消した行の数を返す
     pub fn sweep(&mut self, keep: &HashSet<String>, aspects: &[Aspect]) -> Result<usize, String> {
         let mut gone = Vec::new();
         for t in TABLES {
@@ -434,7 +415,6 @@ pub(crate) mod tests {
     }
 
     impl Store {
-        /// ベクトルの観点だけを書く put
         pub(crate) fn put_vectors(
             &mut self,
             hash: &str,
@@ -450,7 +430,6 @@ pub(crate) mod tests {
             self.put(hash, &pairs, now)
         }
 
-        /// embeddings の（ハッシュ, 観点, computed_at）
         pub(crate) fn embedding_times(&self) -> Result<Vec<(String, String, i64)>, String> {
             self.conn
                 .prepare("SELECT hash, aspect, computed_at FROM embeddings ORDER BY hash, aspect")
@@ -461,7 +440,6 @@ pub(crate) mod tests {
                 .map_err(err)
         }
 
-        /// aspects のすべてがそろった画像のハッシュ
         pub(crate) fn computed_all(&self, aspects: &[Aspect]) -> Result<HashSet<String>, String> {
             let mut sets = self.computed(aspects)?.into_iter();
             let first = sets.next().unwrap_or_default();
@@ -469,7 +447,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// ライブラリの features.db に、hashes の画像の特徴量を1つずつ書く
     pub(crate) fn seed(lib: &mut crate::library::Library, hashes: &[&str]) {
         let c = content();
         for h in hashes {
@@ -478,7 +455,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// ライブラリの features.db に特徴量がある画像のハッシュ
     pub(crate) fn stored(lib: &mut crate::library::Library) -> HashSet<String> {
         lib.with_features(|s| s.computed_all(&[content()])).unwrap()
     }
@@ -786,7 +762,6 @@ pub(crate) mod tests {
     #[test]
     fn 版1のファイルを開くと版2になりembeddingsの行が残る() {
         let d = root();
-        // 3a のアプリが作る版1の features.db
         let conn = Connection::open(path(d.path())).unwrap();
         conn.execute_batch(EMBEDDINGS).unwrap();
         conn.execute(
@@ -811,7 +786,6 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(at, 7);
         drop(s);
-        // 開き直しても版2のまま、行も残る
         let s = Store::open(d.path(), false).unwrap();
         assert_eq!(s.computed_all(&[content()]).unwrap(), set(["a"]));
     }
@@ -859,7 +833,6 @@ pub(crate) mod tests {
             s.computed(&[p.clone(), c.clone(), k.clone()]).unwrap(),
             [set(["pose"]), set(["both"]), set(["both"])]
         );
-        // 同じ名前でも種類の違う観点として渡した行は数えない
         let wrong = aspect("pose", "p1", 3);
         assert_eq!(s.computed(&[wrong]).unwrap(), [set([])]);
     }
@@ -881,7 +854,6 @@ pub(crate) mod tests {
         for w in &wrong {
             assert!(s.put("a", &[(&c, &v), (&p, w)], 1).is_err(), "{w:?}");
         }
-        // vector の観点に pose の値
         assert!(s
             .put("a", &[(&c, &pose(PoseStatus::None, &[]))], 1)
             .is_err());

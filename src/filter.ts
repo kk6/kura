@@ -2,15 +2,11 @@ import { subtree } from './categoryTree'
 import { categoryOptions } from './choices'
 import type { Category, Image, Tag } from './galleryTypes'
 
-// 絞り込みの条件（FR-504）。並べ替えと同じく、DB に問い合わせ直さず画面側で絞る
 export type Filter = {
-  // all はすべての画像、uncategorized は未分類、数はそのカテゴリ（子孫を含めるかは filterImages の children）
   category: 'all' | 'uncategorized' | number
   tags: number[]
   mode: 'and' | 'or'
-  // ファイル名、メモ、タグ名、カテゴリ名（親からの道筋）のどれかに含む文字。空白で区切った語はすべてを含む
   text: string
-  // 除くタグとカテゴリ（FR-517）。1つでも付いた画像、そのカテゴリの画像を外す。選ぶ条件（tags、category）とは重ならない
   excludeTags: number[]
   excludeCategories: number[]
 }
@@ -24,7 +20,6 @@ export const NO_FILTER: Filter = {
   excludeCategories: [],
 }
 
-// サイドバーで ⌥ を押しながら押す（FR-517）。押すたびに除く・戻すが切り替わる。選んでいたものは選択から外す
 export function toggleExclude(filter: Filter, kind: 'tag' | 'category', id: number): Filter {
   if (kind === 'tag')
     return filter.excludeTags.includes(id)
@@ -39,7 +34,6 @@ export function toggleExclude(filter: Filter, kind: 'tag' | 'category', id: numb
       }
 }
 
-// 普通に選ぶ。除いていたものを選んだら、除くから外す
 export const selectTags = (filter: Filter, tags: number[]): Filter => ({
   ...filter,
   tags,
@@ -51,10 +45,8 @@ export const selectCategory = (filter: Filter, category: Filter['category']): Fi
   excludeCategories: filter.excludeCategories.filter((c) => c !== category),
 })
 
-// 正規化（NFC）と大文字・小文字の違いを無視して比べる
 const fold = (s: string) => s.normalize('NFC').toLowerCase()
 
-// children：選んだカテゴリの子孫の画像も出す（FR-516）。アプリ全体の設定なので、保存しない Filter には入れない
 export function filterImages(
   images: readonly Image[],
   categories: Category[],
@@ -84,7 +76,6 @@ export function filterImages(
   })
 }
 
-// サイドバーの件数。children なら、カテゴリは子孫のカテゴリの画像を含める（FR-504、FR-516）
 export function countImages(images: readonly Image[], categories: Category[], children: boolean) {
   const parent = new Map(categories.map((c) => [c.id, c.parent_id]))
   const out = { categories: new Map<number, number>(), tags: new Map<number, number>(), uncategorized: 0 }

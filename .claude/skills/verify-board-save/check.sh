@@ -13,7 +13,6 @@ TLA_SHA256=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 JAR="${TLA2TOOLS:-$REPO/.claude/tmp/tla/tla2tools-$TLA_VERSION.jar}"
 OUT="$REPO/.claude/tmp/tla/out/board-save"
 
-# ファイル全体の指紋。待ち行列は1つのファイルに収まるので、関数ごとに分けない
 fingerprint() { tr -d '[:space:]' <"$REPO/$1" | shasum -a 256 | cut -c1-16; }
 
 drift() {
@@ -45,7 +44,6 @@ need_jar() {
   [[ "$(shasum -a 256 "$JAR" | cut -d' ' -f1)" == "$TLA_SHA256" ]] || { echo "error: $JAR の sha256 が $TLA_SHA256 と違う" >&2; exit 2; }
 }
 
-# tlc <cfg> : 出力を $OUT/<名前>.txt に残し、結果の行を返す
 tlc() {
   local cfg=$1 name; name=$(basename "$cfg" .cfg)
   mkdir -p "$OUT"

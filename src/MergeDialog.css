@@ -1,4 +1,3 @@
-/* 残す画像を選ぶサムネイル。多いときは並びの中でスクロールし、カテゴリとタグの欄を押し出さない */
 .merge__images {
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--size-merge-thumb));
@@ -41,7 +40,6 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-  /* 初期のラジオボタンの青を使わず、黒にする */
   accent-color: var(--color-text);
 }
 

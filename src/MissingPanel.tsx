@@ -1,16 +1,13 @@
 import { Icon, ICONS } from './icons'
 import './Detail.css'
 
-// 見つからない画像（FR-104）を開いている間に、詳細パネルの場所に出す
 export default function MissingPanel({
   selected,
   name,
   onForget,
 }: {
   selected: number
-  // 1枚だけ選んでいるときのファイル名
   name?: string
-  // 一覧から外す確認を出す。確認は右クリックからも出すので、Gallery が持つ
   onForget: () => void
 }) {
   return (

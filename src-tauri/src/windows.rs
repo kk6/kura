@@ -1,6 +1,3 @@
-//! ウィンドウの開閉と終了の手順。閉じる前に画面の保存を待つこと、アイデアボードの専用ウィンドウの
-//! 位置・最前面・不透明度、ギャラリーの状態に合わせたメニューの有効・無効を扱う
-
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -12,12 +9,8 @@ use tauri::{
 
 use crate::{backfill, menu, settings, settings_file, settle, Reveal, BOARD};
 
-/// 画面が保存を終えるのを待つ上限。超えたら保存できなかったとして遷移を止める
 const SETTLE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// labels のウィンドウに未保存の変更を保存させ、すべて終わるまで待つ（FR-704、FR-105、FR-411）。
-/// 失敗した画面はその場でエラーを出すので、ここは遷移を止める理由だけを返す。
-/// 返り値を drop すると画面へ release を送り、止めていた編集を戻させる
 pub(crate) async fn settle(app: &AppHandle, labels: &[&str]) -> Result<Held, String> {
     let round = app.state::<settle::Settle>().begin(labels)?;
     log::info!(
@@ -47,19 +40,16 @@ pub(crate) struct Held {
 impl Drop for Held {
     fn drop(&mut self) {
         for label in &self.labels {
-            // 閉じたウィンドウには届かなくてよい
             let _ = self.app.emit_to(label.as_str(), "release", ());
         }
     }
 }
 
-/// 画面が保存の依頼を受け取れるようになった
 #[tauri::command]
 pub(crate) fn flush_ready(window: Window, settle: State<settle::Settle>) {
     settle.ready(window.label());
 }
 
-/// 画面が保存の依頼に答える。error が None なら保存できた
 #[tauri::command]
 pub(crate) fn flush_done(
     window: Window,
@@ -70,8 +60,6 @@ pub(crate) fn flush_done(
     settle.reply(window.label(), id, error.map_or(Ok(()), Err));
 }
 
-/// 元URLの補完の終了か中断を待ってから、ボードの保存を待って閉じる。ライブラリ選択画面へ戻るときに
-/// ギャラリーが呼ぶ（FR-105、FR-208）
 #[tauri::command]
 pub(crate) async fn close_board_window(app: AppHandle) -> Result<(), String> {
     let gate = app.clone();
@@ -85,7 +73,6 @@ pub(crate) async fn close_board_window(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// ボードとメモの保存を待ってから終了する。失敗したら終了しない（FR-704、FR-411）
 pub(crate) fn quit(app: &AppHandle) {
     quit_then(app, |app, ok| {
         if ok {
@@ -94,7 +81,6 @@ pub(crate) fn quit(app: &AppHandle) {
     });
 }
 
-/// ボードとメモの保存を待ち、終了してよいかを done に渡す。Dock からの終了（terminate.rs）とも共有する
 pub(crate) fn quit_then(app: &AppHandle, done: impl FnOnce(&AppHandle, bool) + Send + 'static) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -108,7 +94,6 @@ pub(crate) fn quit_then(app: &AppHandle, done: impl FnOnce(&AppHandle, bool) + S
     });
 }
 
-/// ボードの保存を待ってから閉じる。ギャラリーは残す（FR-704）
 pub(crate) fn close_board_after_save(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -119,7 +104,6 @@ pub(crate) fn close_board_after_save(app: &AppHandle) {
 }
 
 pub(crate) fn close_board(app: &AppHandle) {
-    // 前のライブラリのボード ID を、次のライブラリのボードとして開かせない
     app.state::<Reveal>()
         .0
         .lock()
@@ -132,7 +116,6 @@ pub(crate) fn close_board(app: &AppHandle) {
     }
 }
 
-/// アイデアボードの専用ウィンドウを開く。開いていれば手前に出す（FR-701）。
 /// 同期のコマンドでウィンドウを作ると止まる環境があるので async にする
 #[tauri::command]
 pub(crate) async fn show_board_window(app: AppHandle) -> Result<(), String> {
@@ -143,7 +126,6 @@ pub(crate) async fn show_board_window(app: AppHandle) -> Result<(), String> {
             .and_then(|_| w.set_focus())
             .map_err(|e| e.to_string());
     }
-    // ウィンドウは閉じるたびに破棄するので、開くたびに設定から最前面・不透明度・枠を当てる（FR-705、FR-707）
     let display = settings_file(&app)
         .map(|file| settings::load(&file).board_window)
         .unwrap_or_default();
@@ -151,7 +133,6 @@ pub(crate) async fn show_board_window(app: AppHandle) -> Result<(), String> {
         // 枠と不透明度を当て終えてから見せる。先に見せると、前の位置に不透明なまま一瞬出る
         let w = WebviewWindowBuilder::new(&app, BOARD, WebviewUrl::App("index.html".into()))
             .title("アイデアボード")
-            // 上部の操作が1段に収まる幅
             .inner_size(1100.0, 640.0)
             .min_inner_size(480.0, 320.0)
             .always_on_top(pinned(&app, display.always_on_top))
@@ -168,7 +149,6 @@ pub(crate) async fn show_board_window(app: AppHandle) -> Result<(), String> {
     open().map_err(|e| format!("アイデアボードを開けません（{e}）"))
 }
 
-/// 今つながっている画面の、Dock とメニューバーを除いた範囲。メイン画面のあるディスプレイを先頭にする
 fn screens(app: &AppHandle) -> tauri::Result<Vec<settings::Rect>> {
     let rect = |m: &tauri::Monitor| {
         let scale = m.scale_factor();
@@ -193,7 +173,6 @@ fn screens(app: &AppHandle) -> tauri::Result<Vec<settings::Rect>> {
     Ok(all)
 }
 
-/// タイトルバーを含むウィンドウの枠。settings::Rect と同じ単位にする
 fn frame_of(w: &Window) -> tauri::Result<settings::Rect> {
     let scale = w.scale_factor()?;
     let position = w.outer_position()?.to_logical::<f64>(scale);
@@ -206,7 +185,6 @@ fn frame_of(w: &Window) -> tauri::Result<settings::Rect> {
     })
 }
 
-/// 保存した枠を今の画面の中に収めてから当てる。初回はメイン画面のあるディスプレイの中央（FR-705）
 fn place_board(
     app: &AppHandle,
     w: &WebviewWindow,
@@ -236,13 +214,10 @@ fn set_alpha(w: &WebviewWindow, alpha: f64) -> tauri::Result<()> {
     })
 }
 
-/// 動かしたり大きさを変えたりした後の、ボードのウィンドウの枠。設定のファイルには、動かすたびではなく
-/// 閉じるときと終了のときに書く
 #[derive(Default)]
 pub(crate) struct BoardFrame(Mutex<Option<settings::Rect>>);
 
 pub(crate) fn track_board_frame(w: &Window) {
-    // 開く途中（見せる前）の枠と、最小化・フルスクリーンの間の枠は、次に開く枠にしない
     let usual = w.is_visible().unwrap_or(false)
         && !w.is_minimized().unwrap_or(true)
         && !w.is_fullscreen().unwrap_or(true);
@@ -267,14 +242,11 @@ pub(crate) fn remember_board_frame(app: &AppHandle) {
     let saved = settings_file(app).and_then(|file| {
         settings::update(&file, |s| s.board_window.frame = Some(frame)).map_err(|e| e.to_string())
     });
-    // 保存できなくても閉じる。失うのは次に開く位置だけで、ボードの中身ではない
     if let Err(e) = saved {
         log::warn!("アイデアボードの位置と大きさを保存できません：{e}");
     }
 }
 
-/// 最前面に固定するかと不透明度を変える（FR-705、FR-707）。設定に保存できてからウィンドウに当てる。
-/// 保存できなければ当てずにエラーを返し、画面は前の値に戻る
 #[tauri::command]
 pub(crate) fn set_board_display(
     app: AppHandle,
@@ -299,28 +271,17 @@ pub(crate) fn set_board_display(
         .map_err(|e| format!("表示を変えられません（{e}）"))
 }
 
-/// ギャラリーの状態のうち、メニューとボードの最前面に効くもの（NFR-12、FR-705）
 #[derive(Default, Clone, Copy)]
 pub(crate) struct GalleryState {
-    /// メインのウィンドウが手前のウィンドウか
     pub(crate) front: bool,
-    /// ギャラリーを出しているか。ライブラリ選択画面では false
     gallery: bool,
-    /// 追加できる画像を選んでいるか
     addable: bool,
-    /// 選んだ1枚で「似た画像を探す」を押せるか
     similar: bool,
-    /// 選んだ画像を「ゴミ箱へ移す」を押せるか
     trash: bool,
-    /// 選んだ1枚で「Google 画像検索で探す」を押せるか
     google: bool,
-    /// ギャラリーでダイアログを開いているか
     dialog: bool,
 }
 
-/// メニューの項目ごとの押せるか（6章）。画像に効く項目は、ギャラリーが手前でダイアログを開いていず、
-/// 詳細パネルや右クリックメニューの同じ操作を押せるときだけ。設定…、検索、詳細パネル、隠すモードは、
-/// ギャラリーが手前のときだけ
 fn menu_states(g: &GalleryState) -> [(&'static str, bool); 8] {
     let front = g.front && g.gallery;
     let image = front && !g.dialog;
@@ -336,7 +297,6 @@ fn menu_states(g: &GalleryState) -> [(&'static str, bool); 8] {
     ]
 }
 
-/// ギャラリーの状態を変え、メニューの項目の有効・無効に当てる
 pub(crate) fn update_gallery(app: &AppHandle, change: impl FnOnce(&mut GalleryState)) {
     let g = {
         let state = app.state::<Mutex<GalleryState>>();
@@ -351,8 +311,6 @@ pub(crate) fn update_gallery(app: &AppHandle, change: impl FnOnce(&mut GallerySt
     }
 }
 
-/// ボードを最前面に固定するか。ギャラリーでダイアログを開いている間は外す。固定したボードの後ろに
-/// ギャラリーの設定や確認のダイアログが隠れ、押せなくなるため（FR-705）
 fn pinned(app: &AppHandle, always_on_top: bool) -> bool {
     always_on_top
         && !app
@@ -362,8 +320,6 @@ fn pinned(app: &AppHandle, always_on_top: bool) -> bool {
             .dialog
 }
 
-/// ギャラリーが、選んだ画像に効く操作を押せるかと、ダイアログを開いているかを知らせる。
-/// ライブラリ選択画面へ戻るときは gallery を含めてすべて false で知らせる
 #[tauri::command]
 pub(crate) fn report_gallery(
     app: AppHandle,
@@ -393,12 +349,8 @@ pub(crate) fn report_gallery(
     }
 }
 
-/// ヘルプのウィンドウのラベル（NFR-14）
 pub(crate) const HELP: &str = "help";
 
-/// ヘルプのウィンドウを開く。開いていれば手前に出す（NFR-14）。中身はビルドで画面に入れた
-/// docs/user-guide.md なので、ネットワークにつながっていなくても読める。保存するものはないので、
-/// 閉じるときに保存を待たない
 pub(crate) fn show_help(app: &AppHandle) {
     let app = app.clone();
     // メニューの処理の中でウィンドウを作ると止まる環境があるので、別のタスクで作る

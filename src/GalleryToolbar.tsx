@@ -4,7 +4,6 @@ import { ASPECTS, SKIP_REASONS, WEIGHT_MAX, type Skip, type Weights } from './si
 import { SORTS, type SortKey } from './sort'
 import './GalleryToolbar.css'
 
-// サムネイルの列の幅の目安。上限はサムネイルの幅（320）
 export const THUMB_MIN = 100
 export const THUMB_MAX = 320
 const THUMB_STEP = 10
@@ -12,24 +11,17 @@ const THUMB_STEP = 10
 type Props = {
   title: string
   count: number
-  // 数の単位。元が同じ画像の組（FR-611）では「組」
   unit?: string
-  // 見出しの前に置くもの（類似画像検索の基準画像のサムネイル）
   lead?: ReactNode
-  // 枚数の右に出す補足（「未計算 N枚」）
   note?: string
-  // 並べ替え。ゴミ箱と見つからない画像では渡さず、メニューを出さない
   sort?: SortKey
   onSort: (sort: SortKey) => void
-  // 「スマートフォルダとして保存…」（FR-510）。渡したときだけ出す
   onSaveSmart?: () => void
   detailShown: boolean
   onToggleDetail: () => void
-  // 大きさを変える操作（ThumbSlider か、拡大表示の間は ZoomSlider）
   children: ReactNode
 }
 
-// 一覧の上の帯
 export default function GalleryToolbar({
   title,
   count,
@@ -87,7 +79,6 @@ export default function GalleryToolbar({
   )
 }
 
-// サムネイルの大きさのスライダーと、左右の1段ずつ変えるアイコン
 export function ThumbSlider({ width, onChange }: { width: number; onChange: (width: number) => void }) {
   return (
     <span className="toolbar__size">
@@ -123,10 +114,6 @@ export function ThumbSlider({ width, onChange }: { width: number; onChange: (wid
   )
 }
 
-// 類似画像検索の結果のモードで、帯の2段目に出す観点ごとの重み（FR-602）。onChange は動かしている間ずっと呼び、
-// onCommit は手を離したとき（キーボードでは変えるたび）に呼ぶ。保存は onCommit だけで行い、ファイルを書く回数を抑える。
-// skipped は比べなかった観点（基準画像にポーズがないなど。FR-605）で、スライダーを出さずに名前と理由だけを出す。
-// 使えないスライダーを出すと、理由の文の分だけ幅が広がり、詳細パネルを開いた幅でつまみが切れたため（タスク14で利用者が選んだ）
 export function WeightSliders({
   aspects,
   skipped,
@@ -144,7 +131,6 @@ export function WeightSliders({
     <div className="gallery__weights" role="group" aria-label="観点ごとの重み">
       {aspects.map((a) => (
         <div key={a} className="toolbar__weight">
-          {/* 説明は名前に含めず、読み上げではスライダーの補足にする */}
           <span className="toolbar__weight-text">
             <label htmlFor={`weight-${a}`} className="toolbar__weight-label">
               {ASPECTS[a]?.label ?? a}

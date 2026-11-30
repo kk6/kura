@@ -4,7 +4,6 @@ import type { Item } from './types'
 
 const item = (id: number, stack_order: number) => ({ id, geometry: { stack_order } }) as Item
 
-// 奥から手前への配置 ID の並び
 const order = (items: Item[]) =>
   [...items].sort((a, b) => a.geometry.stack_order - b.geometry.stack_order || a.id - b.id).map((i) => i.id)
 
@@ -13,7 +12,6 @@ const moved = (items: Item[], selected: number[], to: Restack) => {
   return next && order(next)
 }
 
-// 奥から 1、2、3、4、5
 const five = [item(1, 0), item(2, 1), item(3, 2), item(4, 3), item(5, 4)]
 
 test('最前面へ・最背面へは、選んだ配置同士の順序を保って端へ送る', () => {
@@ -31,7 +29,6 @@ test('1つ前へ・1つ後ろへは、選んでいない配置を1つだけ越�
 test('隣り合う選んだ配置は、入れ替わらずにまとまって動く', () => {
   expect(moved(five, [2, 3], 'forward')).toEqual([1, 4, 2, 3, 5])
   expect(moved(five, [3, 4], 'backward')).toEqual([1, 3, 4, 2, 5])
-  // 端に着いた配置は止まり、後ろの配置だけが進む
   expect(moved(five, [3, 5], 'forward')).toEqual([1, 2, 4, 3, 5])
 })
 

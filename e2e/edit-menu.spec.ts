@@ -1,9 +1,6 @@
 import { expect, test } from './fixtures'
 import { boardWith, box, center, drag, emit, selectedIds, stored } from './board-helpers'
 
-// メニューの「編集」の取り消す・やり直す・すべてを選択を、手前のウィンドウに効かせる（FR-702、NFR-12）。
-// 本物では Rust が手前のウィンドウへ edit-menu を送る。モックには手前のウィンドウがないので、e2e が送る
-
 test('ボードでは、メニューの取り消す・やり直す・すべてを選択が配置に効く', async ({ page }) => {
   const { canvas, items } = await boardWith(page, 2)
   const added = (await stored(page)).items

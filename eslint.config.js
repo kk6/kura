@@ -23,6 +23,5 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
-  // 整形の規則は Prettier に任せる
   eslintConfigPrettier,
 )

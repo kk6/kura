@@ -20,7 +20,6 @@ const mb = (bytes: number) => `${Math.round(bytes / 1e6)} MB`
 const backfillSummary = (c: BackfillCounts) =>
   `${c.cancelled ? '中断しました。' : ''}補完 ${c.filled}枚、記録なし ${c.none}枚、読み取り失敗 ${c.failed}枚、対象外 ${c.excluded}枚`
 
-// 設定の種類（8章）。サイドバーに並べる順
 const KINDS = [
   ['general', '一般'],
   ['tags', 'タグ'],
@@ -31,7 +30,6 @@ const KINDS = [
 ] as const
 export type SettingsKind = (typeof KINDS)[number][0]
 
-// 種類のページの見出しの下の一言。対象がアプリ全体か、開いているライブラリかを示す
 const LEADS: Record<SettingsKind, string> = {
   general: 'どのライブラリを開いても同じ設定を使います。',
   tags: 'タグの一覧と操作は、開いているライブラリが対象です。最近使ったタグの設定は、どのライブラリでも同じです。',
@@ -41,8 +39,6 @@ const LEADS: Record<SettingsKind, string> = {
   backup: '開いているライブラリの管理情報が対象です。',
 }
 
-// 設定（8章、NFR-07）。サイドバーと一覧の場所に重ねて出し、サイドバーには種類を、一覧の場所には選んだ種類のページを出す。
-// サムネイルの大きさは一覧のスライダーの値を覚えるので、ここには置かない
 export default function SettingsPage({
   kind,
   onKind,
@@ -68,9 +64,7 @@ export default function SettingsPage({
 }: {
   kind: SettingsKind
   onKind: (kind: SettingsKind) => void
-  // ギャラリーに戻る
   onClose: () => void
-  // タグ管理（FR-408）。失敗したら理由の文字列で reject する
   tags: Tag[]
   tagCounts: Map<number, number>
   onRenameTag: (id: number, name: string) => Promise<void>
@@ -80,36 +74,24 @@ export default function SettingsPage({
   root: string
   settings: Settings
   onSettings: (next: Partial<Settings>) => void
-  // 元URLの補完（FR-208）。補完はギャラリーが持つので、ページを閉じても続き、開き直すと進み具合を出す
   backfill: Backfill | null
-  // 取り込みか差分検出の途中。その間は補完を始められない
   busy: boolean
   onBackfill: () => void
   onCancelBackfill: () => void
-  // 類似画像検索のモデルのダウンロード（NFR-08）。終わると Gallery が similarity_enabled を保存する
   modelFetch: ModelFetch | null
   onFetchModels: () => void
-  // 特徴量の計算の状況（FR-604）
   features: FeaturesStatus
-  // 元が同じ画像の組を探す（FR-611）。設定を閉じて、結果をギャラリーに出す
   onFindGroups: () => void
-  // 管理情報を戻す（FR-107）。失敗したら理由の文字列で reject する。成功するとギャラリーごと作り直す
   onRestore: (path: string) => Promise<void>
 }) {
   const ref = useRef<HTMLHeadingElement>(null)
   const [backup, setBackup] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
-  // 戻す前の確認で答えを待っている管理情報
   const [restoring, setRestoring] = useState<{ path: string; info: Inspected } | null>(null)
-  // ON にする前の確認に出すモデルの大きさ。null は確認を出していない
   const [modelSize, setModelSize] = useState<number | null>(null)
   const [sizeError, setSizeError] = useState<string | null>(null)
-  // 欠けているモデル。3a から更新した利用者は、ON のままポーズのモデルだけがない（NFR-08）
   const [missing, setMissing] = useState<MissingModels | null>(null)
   const fetching = modelFetch?.running ?? false
-  // 開いたら見出しへフォーカスを移す。下の一覧は操作を受けないので、キーボードでページから始められるようにする。
-  // 種類を選び直したときは、押したサイドバーの項目にフォーカスを残す
   useEffect(() => ref.current?.focus(), [])
-  // 開いたときと、ダウンロードが終わったときに読み直す。通信しない
   useEffect(() => {
     if (fetching) return
     invoke<MissingModels>('missing_models')
@@ -117,7 +99,6 @@ export default function SettingsPage({
       .catch((e) => console.error(e))
   }, [fetching, settings.similarity_enabled])
 
-  // 押すまで通信しない（NFR-08）。大きさは同梱した model.json から読むだけ
   async function askSimilarity() {
     setSizeError(null)
     try {
@@ -129,7 +110,7 @@ export default function SettingsPage({
 
   async function exportDb() {
     const name = root.split('/').pop()
-    const date = new Date().toLocaleDateString('sv') // YYYY-MM-DD
+    const date = new Date().toLocaleDateString('sv')
     const path = await save({ defaultPath: `${name}-${date}.db`, filters: [{ name: 'SQLite', extensions: ['db'] }] })
     if (!path) return
     try {
@@ -484,7 +465,6 @@ export default function SettingsPage({
   )
 }
 
-// 意味のまとまり。行を囲む枠と、1つのページに枠が2つ以上あるときの見出し（docs/design.md「設定のページ」）
 function Group({ title, children }: { title?: string; children: ReactNode }) {
   const id = useId()
   return (
@@ -499,7 +479,6 @@ function Group({ title, children }: { title?: string; children: ReactNode }) {
   )
 }
 
-// 枠の中の1行。左に名前と説明、右にスイッチかボタン。進み具合やエラーは説明の下に出す
 function Row({
   name,
   description,

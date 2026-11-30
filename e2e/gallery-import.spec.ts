@@ -10,7 +10,6 @@ test('フォルダを取り込むと、ステータスバーに進み具合と�
   const status = page.getByRole('contentinfo')
   await expect(status).toContainText('取り込み中 240 / 481枚')
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '240')
-  // 取り込み中はボタンの代わりに処理中であることを出し、終わるとボタンに戻す
   await expect(page.getByRole('button', { name: '画像を取り込む' })).toHaveCount(0)
   await expect(page.getByRole('banner').getByRole('status')).toHaveText('取り込み中…')
   await page.screenshot({ path: 'test-results/import-progress.png' })
@@ -29,7 +28,6 @@ test('フォルダを取り込むと、ステータスバーに進み具合と�
   await page.screenshot({ path: 'test-results/import-skipped.png' })
   await page.keyboard.press('Escape')
 
-  // 取り込めたが元URLを全部は保存できなかった画像は、スキップとは別に数えて一覧を出す（FR-208）
   await status.getByRole('button', { name: '注意：元URLの注意 2件' }).click()
   const notes = page.getByRole('dialog', { name: '元URLの注意（2枚）' })
   await expect(notes.getByRole('listitem')).toHaveCount(2)

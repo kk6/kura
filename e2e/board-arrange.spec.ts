@@ -1,10 +1,7 @@
 import { expect, test, type Page } from './fixtures'
 import { boardWith, selectedIds, stored } from './board-helpers'
 
-// ボードの整列（FR-709）
-
 const items = async (page: Page) => (await stored(page)).items
-// 回していない配置の、ボード上の高さ
 const heights = async (page: Page) =>
   (await items(page)).map((i) => Math.round(i.geometry.height * i.geometry.scale * 1000) / 1000)
 

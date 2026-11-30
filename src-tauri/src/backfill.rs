@@ -8,7 +8,6 @@ use crate::gallery;
 use crate::library::{err, Access, Library};
 use crate::source;
 
-/// 元URLの補完（FR-208）の件数。done は調べ終えた対象の数で、filled・none・failed の合計
 #[derive(Debug, Default, Clone, PartialEq, Serialize)]
 pub struct Counts {
     pub total: usize,
@@ -16,14 +15,10 @@ pub struct Counts {
     pub filled: usize,
     pub none: usize,
     pub failed: usize,
-    /// 元URLが一方でも登録済みの画像と、ゴミ箱・見つからない画像
     pub excluded: usize,
     pub cancelled: bool,
 }
 
-/// 補完と、ファイルを動かす操作（取り込み・差分検出・名前変更・移動・削除）とライブラリ切り替えを
-/// 重ねないための門。補完は書き込み側を取り、ほかは読み取り側を取って補完の終了か中断まで待つ。
-/// ほかの処理の途中では補完を始めない
 #[derive(Default)]
 pub struct Gate {
     lock: RwLock<()>,
@@ -31,7 +26,6 @@ pub struct Gate {
 }
 
 impl Gate {
-    /// 補完の途中なら終わるまで待つ。返り値を持つ間は補完を始めさせない
     pub fn wait(&self) -> RwLockReadGuard<'_, ()> {
         self.lock.read().unwrap_or_else(PoisonError::into_inner)
     }
@@ -55,7 +49,6 @@ impl Gate {
     }
 }
 
-/// 元URLが未登録で、ゴミ箱にも見つからないにも入っていない画像のファイル。返り値の2つ目は対象外の数
 fn targets(lib: &Library) -> Result<(Vec<(i64, PathBuf)>, usize), String> {
     let ids = lib
         .conn
@@ -80,8 +73,6 @@ fn targets(lib: &Library) -> Result<(Vec<(i64, PathBuf)>, usize), String> {
     Ok((files, excluded))
 }
 
-/// 対象の画像のダウンロード元の記録を、ライブラリ内のファイルから1枚ずつ読んで保存する。
-/// 記録はロックの外で読み、保存するときだけロックを取る。cancel が立ったら次の画像へ進まずに終える
 fn run(
     lib: &impl Access,
     cancel: &AtomicBool,
@@ -130,7 +121,6 @@ mod tests {
     const IMAGE: &str = "https://img.example.com/a.png";
     const PAGE: &str = "https://example.com/page";
 
-    /// 記録のない画像を差分検出で登録したライブラリ。旧版で取り込み済みの画像の代わり
     fn setup(names: &[&str]) -> (tempfile::TempDir, Library) {
         let dir = tempfile::tempdir().unwrap();
         let mut lib = crate::library::create(dir.path()).unwrap();
@@ -177,7 +167,6 @@ mod tests {
         let (_d, mut lib) = setup(&["a.png", "b.png", "c.png", "d.png"]);
         where_from(&lib, "a.png", &[IMAGE, PAGE]);
         where_from(&lib, "b.png", &["壊れた記録", "ftp://example.com/"]);
-        // c は記録なし。d は画像URLだけが不正で、掲載ページURLだけを保存する
         where_from(&lib, "d.png", &["壊れた記録", PAGE]);
 
         let c = backfill(&mut lib);
@@ -260,7 +249,6 @@ mod tests {
     #[test]
     fn ファイルを読めない画像は失敗に数えて続ける() {
         let (_d, mut lib) = setup(&["a.png", "b.png"]);
-        // DB にはまだ見つからないと記録されていない、消えたファイル
         fs::remove_file(lib.root.join("_未分類/a.png")).unwrap();
         where_from(&lib, "b.png", &[IMAGE]);
 
@@ -279,7 +267,6 @@ mod tests {
             assert!(gate.run(&lib, |_| {}).unwrap_err().contains("終わってから"));
         }
         gate.run(&lib, |_| {
-            // 補完の途中は読み取り側を取れない
             assert!(gate.lock.try_read().is_err());
         })
         .unwrap();

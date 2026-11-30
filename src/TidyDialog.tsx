@@ -3,8 +3,6 @@ import type { Category } from './galleryTypes'
 import Status from './Status'
 import './SkipDialog.css'
 
-// 差分検出で重複として登録しなかったファイルの「整理…」（FR-109）。登録済みの画像と登録しなかったファイルの、
-// どちらの場所に残すかを選ぶ。中身が同じなのでタグは選ばせない。「1枚にまとめる」（FR-610）とは別のダイアログ
 export default function TidyDialog({
   name,
   dir,
@@ -13,13 +11,10 @@ export default function TidyDialog({
   onTidy,
   onClose,
 }: {
-  // 登録しなかったファイルの名前と、ライブラリからのフォルダ
   name: string
   dir: string
-  // 登録済みの画像
   existing: { file_name: string; category_id: number | null }
   categories: Category[]
-  // 失敗したら reject する。ダイアログを閉じずに理由を出す
   onTidy: (keepRegistered: boolean) => Promise<void>
   onClose: () => void
 }) {
@@ -82,7 +77,6 @@ export default function TidyDialog({
   )
 }
 
-// カテゴリのフォルダ（ライブラリからの相対パス）。null は未分類
 function folder(id: number | null, categories: Category[]): string {
   if (id === null) return '_未分類'
   const c = categories.find((c) => c.id === id)

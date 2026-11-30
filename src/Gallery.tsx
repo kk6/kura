@@ -52,19 +52,14 @@ import { actualSize, FIT } from './zoomView'
 import ZoomPanel, { ZoomSlider } from './ZoomPanel'
 import './Gallery.css'
 
-// 追加先のダイアログはボードの画面の一部なので、ボードを使わない起動では読み込まない（FR-711）
 const AddDialog = lazy(() => import('./board/AddDialog'))
 
 type Props = {
   root: string
-  // 最近使ったライブラリ。ヘッダーのライブラリのメニューに出す（FR-105）
   recent: string[]
-  // アプリ全体の設定。onSettings は保存に失敗したら理由の文字列で reject する
   settings: Settings
   onSettings: (settings: Settings) => Promise<void>
-  // path のライブラリへ切り替える。path がなければライブラリ選択画面へ戻る（FR-105）
   onSwitch: (path?: string) => void
-  // Rust が開き直した同じライブラリで、画面を作り直す（FR-107）
   onReopen: () => void
 }
 
@@ -72,34 +67,26 @@ const FEATURES_IDLE: FeaturesStatus = { running: false, done: 0, total: 0, faile
 
 export default function Gallery({ root, recent, settings, onSettings, onSwitch, onReopen }: Props) {
   const [sort, setSort] = useState<SortKey>('imported')
-  // 詳細パネルの最近使ったタグ。起動の間だけ覚える（ライブラリを開き直すと Gallery ごと作り直すので空に戻る）
   const [recentTags, setRecentTags] = useState<number[]>([])
   const [filter, setFilter] = useState(NO_FILTER)
   const [progress, setProgress] = useState<ImportProgress | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const lib = useLibrary(setResult)
   const { loadError, reload, reloadTrash, reloadMissing } = lib
-  // 隠すモード（FR-513）の間は、隠す印の付いた画像が手元の一覧にないものとして扱う。
-  // 一覧から選べないので、詳細パネルと拡大表示にも出ない
   const hiding = settings.hide_mode
   const data = useMemo(() => ({ ...lib.data, images: hideMarked(lib.data.images, hiding) }), [lib.data, hiding])
   const trash = useMemo(() => hideMarked(lib.trash, hiding), [lib.trash, hiding])
   const missing = useMemo(() => hideMarked(lib.missing, hiding), [lib.missing, hiding])
-  // 件数に含めない代わりに、ステータスバーに出す。一覧、ゴミ箱、見つからない画像の合計
   const hiddenCount =
     lib.data.images.length - data.images.length + lib.trash.length - trash.length + lib.missing.length - missing.length
   const [showSkipped, setShowSkipped] = useState(false)
   const [showNotes, setShowNotes] = useState(false)
-  // スキップの一覧の重複の行の「整理…」（FR-109）で開いた行
   const [tidying, setTidying] = useState<(Skipped & { kind: 'duplicate' }) | null>(null)
   const [selection, setSelection] = useState(EMPTY_SELECTION)
   const [zoom, setZoom] = useState(false)
-  // 設定で出している種類。null は設定を閉じている（8章）
   const [settingsKind, setSettingsKind] = useState<SettingsKind | null>(null)
   const settingsOpen = settingsKind !== null
-  // 詳細パネルを開いているか。保存せず、起動すると開いた状態に戻る
   const [detailOpen, setDetailOpen] = useState(true)
-  // 開閉の動きの途中か。閉じる動きの間はパネルを残し、動き終わってから外す
   const [detailMotion, setDetailMotion] = useState<'opening' | 'closing' | null>(null)
   const detailShown = detailOpen && detailMotion !== 'closing'
   function toggleDetail(open = !detailShown) {
@@ -111,28 +98,18 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     } else if (still) setDetailOpen(false)
     else setDetailMotion('closing')
   }
-  // 読み込んだ詳細。id は、別の画像に移った直後に前の画像の詳細を使わないため
   const [detail, setDetail] = useState<{ id: number; detail?: DetailData; error?: string } | null>(null)
   const busy = useRef(false)
-  // 一覧の場所に出しているもの。null はギャラリー
   const [aside, setAside] = useState<'trash' | 'missing' | null>(null)
   const inTrash = aside === 'trash'
   const inMissing = aside === 'missing'
-  // 差分検出の進み具合。total が0の間は、中身を読むファイルを数えている
   const [scanning, setScanning] = useState<ImportProgress | null>(null)
-  // 元URLの補完（FR-208）。終わった後も、設定を開き直したときに結果を出すため残す
   const [backfill, setBackfill] = useState<Backfill | null>(null)
-  // 補完を終えた回数。補完した元URLを詳細パネルに出すため、詳細を読み直す
   const [backfilled, setBackfilled] = useState(0)
-  // 類似画像検索のモデルのダウンロード。補完と同じく、設定を閉じても続き、開き直すと進み具合を出す
   const [modelFetch, setModelFetch] = useState<ModelFetch | null>(null)
-  // 元が同じ画像の組を探している間の進み具合（FR-611）。null は探していない
   const [originSearch, setOriginSearch] = useState<ImportProgress | null>(null)
-  // 見つけた組（FR-611）。保存せず、外した組と1枚にまとめた組は取り除く。null は結果のモードでない
   const [groups, setGroups] = useState<number[][] | null>(null)
-  // 特徴量の計算の状況（FR-604）。計算は Rust のきっかけで始まるので、画面は見せるだけにする
   const [features, setFeatures] = useState<FeaturesStatus>(FEATURES_IDLE)
-  // 画面を開いたときと設定を開いたときに読み、その後は features-progress で受け取る
   useEffect(() => {
     invoke<FeaturesStatus>('features_status')
       .then(setFeatures)
@@ -144,7 +121,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     onSettings({ ...settings, ...next }).catch((e) => setResult({ kind: 'error', message: String(e) }))
   }
 
-  // 差分検出（FR-104）。ライブラリを開いた後と、サイドバーのボタンで行う
   async function scan() {
     if (busy.current) return
     busy.current = true
@@ -156,33 +132,23 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     }
     busy.current = false
     setScanning(null)
-    // 差分検出の間も操作できるので、選択は外さない。今の一覧から消えた画像の選択は下の effect が外す
     await Promise.all([reload(), reloadTrash(), reloadMissing()])
   }
 
-  // 差分検出の前に、今の DB の一覧を先に出す。差分検出は時間がかかることがあるため
   useEffect(() => {
     Promise.all([reload(), reloadTrash(), reloadMissing()]).then(() => latest.current.scan())
   }, [reload, reloadTrash, reloadMissing])
 
-  // 類似画像検索の結果のモード（FR-601）。押したときの1回分を持ち、計算が進んでも読み直さない。
-  // base が null なら、ライブラリの外の画像で探した（FR-608）。lead は帯に出す基準画像のサムネイル
   const [similar, setSimilar] = useState<(Similar & { base: number | null; lead: Lead }) | null>(null)
-  // ライブラリの外の画像のサムネイルは Blob の URL で持つので、結果を閉じたり入れ替えたりしたら捨てる
   const leadSrc = similar?.lead.src
   useEffect(() => () => void (leadSrc?.startsWith('blob:') && URL.revokeObjectURL(leadSrc)), [leadSrc])
-  // 重み（FR-602）。動かしている間はここだけを変え、手を離したら設定に保存する
   const [weights, setWeights] = useState<Weights>({})
-  // スライダーの動きを、2万枚の並べ直しで待たせない
   const ranking = useDeferredValue(weights)
   const rankedIds = useMemo(() => similar && rankSimilar(similar, ranking), [similar, ranking])
   const byId = useMemo(() => new Map(data.images.map((i) => [i.id, i])), [data.images])
-  // ゴミ箱へ移した画像などは手元の一覧から消えているので、結果からも外す
   const ranked = useMemo(() => rankedIds?.flatMap((id) => byId.get(id) ?? []), [rankedIds, byId])
 
   const sorted = useMemo(() => sortImages(data.images, sort), [data.images, sort])
-  // 結果のモードでも、サイドバーのカテゴリ・タグと検索バーで絞り込む（FR-603）。
-  // 元が同じ画像の組は、条件に合う画像を1枚でも含む組を組ごと出す（FR-611）
   const matched = useMemo(
     () => filterImages(ranked ?? sorted, data.categories, data.tags, filter, settings.category_children),
     [ranked, sorted, data.categories, data.tags, filter, settings.category_children],
@@ -197,14 +163,11 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     () => countImages(data.images, data.categories, settings.category_children),
     [data.images, data.categories, settings.category_children],
   )
-  // 全体の枚数。結果のモードでは、結果の枚数（特徴量のある画像、組の画像）
   const whole = useMemo(() => allGroups?.flat() ?? ranked ?? data.images, [allGroups, ranked, data.images])
   const filtered = images.length !== whole.length
 
-  // 絞り込みで見えなくなった画像の選択は、下の effect が外す。見えない画像までまとめて変えないため
   function changeFilter(next: Filter) {
     setFilter(next)
-    // サイドバーで絞り込んだら、設定のページを閉じて結果を見せる
     setSettingsKind(null)
     if (aside) {
       setAside(null)
@@ -212,7 +175,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     }
   }
 
-  // スマートフォルダ（FR-510）。opened は開いたときの条件で、今の絞り込みと並べ替えが同じ間だけ選んだ見た目にする
   const [smartFolders, setSmartFolders] = useState<SmartFolder[]>([])
   const [opened, setOpened] = useState<{ id: number; saved: string } | null>(null)
   const [savingSmart, setSavingSmart] = useState(false)
@@ -230,23 +192,17 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     setSort(saved.sort)
     if (saved.children !== settings.category_children) changeSettings({ category_children: saved.children })
     setOpened({ id: folder.id, saved: writeSmartFolder(saved) })
-    // 保存した条件は書き換えない。開くたびに外して知らせる
     if (dropped)
       setResult({
         kind: 'info',
         message: `「${folder.name}」の条件から、なくなったタグとカテゴリ ${dropped}件を外しました`,
       })
   }
-  // 絞り込みも並べ替えも初期のままなら保存するものがない
   const canSaveSmart =
     currentSmart !== writeSmartFolder({ filter: NO_FILTER, sort: 'imported', children: settings.category_children })
 
-  // ゴミ箱と見つからない画像は新しい順に出し、並べ替えと絞り込みはしない
   const listed = inTrash ? trash : inMissing ? missing : images
-  // 一覧のスクロールを先頭に戻す契機。画像の中身（タグ・メモなど）の変化では戻さない
-  // 組を外したりまとめたりしても戻さない
   const listKey = JSON.stringify([sort, filter, aside, similar?.lead.src ?? null, groups !== null])
-  // 結果のモードに入る前の一覧のスクロールの位置。閉じたときに Masonry が読み、読んだら捨てる
   const scrolled = useRef(0)
   const entryTop = useRef(0)
   const restoreTop = useRef<number | undefined>(undefined)
@@ -255,15 +211,12 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   }, [listKey])
   const order = useMemo(() => listed.map((i) => i.id), [listed])
   const ids = useMemo(() => [...selection.ids], [selection.ids])
-  // 今の一覧にない画像の選択を外す。差分確認で「見つからない」の画像が戻ったときなどに、
-  // 見えない画像を選んだまま詳細パネルに「N枚を選んでいます」と出さない
   useEffect(() => setSelection((s) => keepOnly(s, new Set(order))), [order])
   const pool = listed === images ? data.images : listed
   const selected = useMemo(() => pool.filter((i) => selection.ids.has(i.id)), [pool, selection.ids])
   const only = !aside && ids.length === 1 ? ids[0] : null
   const selectedImage = only === null ? null : (selected[0] ?? null)
   const shown = detail && detail.id === only ? detail : null
-  // カテゴリを変えるとファイルの場所が変わるので、詳細（拡大表示で読む元の画像のパス）を読み直す
   const place = selectedImage && `${selectedImage.category_id}/${selectedImage.file_name}`
 
   useEffect(() => {
@@ -276,16 +229,13 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     return () => {
       current = false
     }
-    // 計算が進むと「似た画像を探す」の基準にできるようになるので、読み直す
   }, [only, place, backfilled, features.done])
 
-  // 拡大表示（FR-508）。左右キーか左右の端のボタンで、今の並び順の前後の画像に移る
   const zoomed = zoom ? selectedImage : null
   const at = zoomed ? order.indexOf(zoomed.id) : -1
   const moveTo = useCallback((id: number) => setSelection({ ids: new Set([id]), anchor: id }), [])
   const zoomView = useZoom(zoomed)
   const { changeView, zoomBy } = zoomView
-  // 骨格の重ね表示（FR-606）。初期値は OFF で、状態は保存しない
   const [poseOn, setPoseOn] = useState(false)
   const [pose, setPose] = useState<{ id: number; people: number[][] } | null>(null)
   const zoomedId = zoomed?.id ?? null
@@ -294,13 +244,11 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     let current = true
     invoke<PoseOf>('image_pose', { id: zoomedId }).then(
       (p) => current && setPose({ id: zoomedId, people: p.people }),
-      // 読めなければ、ポーズのない画像と同じく切り替えを出さない。理由は Rust がログに残す
       () => current && setPose({ id: zoomedId, people: [] }),
     )
     return () => {
       current = false
     }
-    // 計算が進むとポーズが入るので、読み直す
   }, [zoomedId, settings.similarity_enabled, features.done])
   const people = settings.similarity_enabled && pose && pose.id === zoomedId ? pose.people : []
   const step = (by: number) => {
@@ -308,9 +256,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     if (id !== undefined) moveTo(id)
   }
 
-  // キーボードの操作（FR-508、FR-509、NFR-12）。一覧の矢印キーは Masonry で受ける
   const onKey = (e: KeyboardEvent) => {
-    // ダイアログの中の操作は奪わない
     if ((e.target as Element).closest('dialog')) return
     const key = e.key.toLowerCase()
     // ⇧⌘F はメニューの「似た画像を探す」。ここで止めるとメニューに届かない
@@ -324,14 +270,11 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
       setSettingsKind((k) => k ?? 'general')
       return
     }
-    // 設定のページの間は、下の一覧に効くキーを受けない。Escape で一覧に戻る
     if (settingsOpen) {
       if (e.key === 'Escape') setSettingsKind(null)
-      // ページの文字をすべて選ばせない。検索欄など入力欄の中の ⌘A は、文字の全選択のまま残す
       else if (e.metaKey && key === 'a' && !(e.target as Element).closest('input, textarea, select')) e.preventDefault()
       return
     }
-    // 入力中の文字の操作は奪わない
     if ((e.target as Element).closest('input, textarea, select')) return
     if (e.metaKey && key === 'i') {
       e.preventDefault()
@@ -357,10 +300,8 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
       e.preventDefault()
       step(by)
     } else if (e.key === ' ') {
-      // 一覧のスクロールに使わせない
       e.preventDefault()
       if (zoomed) setZoom(false)
-      // ゴミ箱と見つからない画像は、ダブルクリックと同じく拡大表示しない
       else if (selectedImage && !aside) setZoom(true)
     } else if (e.metaKey && key === 'a' && !zoomed) {
       e.preventDefault()
@@ -369,7 +310,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
       e.preventDefault()
       trashImages([...selection.ids])
     } else if (key === 't' && !e.metaKey && !e.ctrlKey && !e.altKey && selection.ids.size && !aside) {
-      // 入力欄に t を入れないよう、既定の動きを止めてから移る
       e.preventDefault()
       document.getElementById('detail-tag')?.focus()
     }
@@ -380,7 +320,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     return () => window.removeEventListener('keydown', listener)
   }, [])
 
-  // shortcut: 取り込み中に選んだりドロップしたりしたものは無視する。続けて取り込みたい要望が出たら順番待ちにする
   async function start(paths: string[]) {
     if (busy.current || !paths.length) return
     busy.current = true
@@ -395,7 +334,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     reload()
   }
 
-  // 補完の間、取り込み・差分検出・ファイルを動かす操作・ライブラリ切り替えは Rust 側で補完の終了か中断を待つ
   async function startBackfill() {
     setBackfill({ running: true, counts: null, error: null })
     try {
@@ -407,7 +345,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     setBackfilled((n) => n + 1)
   }
 
-  // モデルがそろってから ON を保存する。失敗したら OFF のままにし、エラーと「再試行」を出す
   async function fetchModels() {
     setModelFetch({ running: true, progress: null, error: null })
     try {
@@ -417,13 +354,9 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
       return
     }
     setModelFetch(null)
-    // ダウンロードの間に変えたほかの設定を、始めたときの値で上書きしないよう、今の描画の関数を使う
     latest.current.changeSettings({ similarity_enabled: true })
   }
 
-  // 取り込みと差分検出の途中では戻らない。どちらも開いているライブラリを1枚ずつ読み書きするため
-  // 管理情報を戻す（FR-107）。ライブラリの切り替えと同じく、取り込みと差分検出の間は断り、メモとボードを
-  // 保存してボードを閉じてから戻す。失敗は理由の文字列で reject し、設定のページに出す
   async function restoreLibrary(path: string) {
     if (busy.current) throw '取り込みか Finder での変更の反映が終わってから、もう一度選んでください'
     try {
@@ -437,14 +370,12 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
       throw `ボードを保存できないため、管理情報をインポートできません（${e}）`
     }
     await invoke('restore_library', { path })
-    // 開き直した画面が一覧を読み、差分検出で書き出した後のファイルの変化を反映する
     onReopen()
   }
 
   function leave(path?: string) {
     // メニューのショートカットはダイアログの間も届く。ほかのショートカットと同じく、ダイアログの間は効かせない
     if (document.querySelector('dialog[open]')) return
-    // ステータスバーは処理の間は進み具合を出すので、断る理由はダイアログで知らせる
     if (busy.current) {
       message('取り込みか Finder での変更の反映が終わってから、もう一度選んでください。', {
         title: 'ライブラリを切り替えられません',
@@ -452,8 +383,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
       })
       return
     }
-    // 入力中のメモとボードを保存し終えてから切り替える。ライブラリは次に開くまで Rust 側に残るので、
-    // 保存は前のライブラリに届く。保存できなければ切り替えない（FR-105、FR-411）。メモの失敗は入力欄の下に出す
     flushAll()
       .then(
         () =>
@@ -470,15 +399,12 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
       )
   }
 
-  // 画像を選んでいても追加はせず、専用ウィンドウを開くだけにする（FR-701）
   function openBoard() {
     if (!settings.board_enabled) return
     invoke('show_board_window').catch((e) => setResult({ kind: 'error', message: String(e) }))
   }
 
-  // 「ボードに追加」の追加先ダイアログに渡す画像（FR-701）。ゴミ箱と見つからない画像は追加できない
   const [adding, setAdding] = useState<number[] | null>(null)
-  // 設定のページの間は、下に隠れた選択をボードへ送らない
   const canAdd = settings.board_enabled && !aside && !settingsOpen && ids.length > 0
   function addToBoard() {
     // メニューのショートカットはダイアログの間も届く。ほかのショートカットと同じく、ダイアログの間は効かせない
@@ -486,11 +412,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     setMenuAt(null)
     setAdding(ids)
   }
-  // Rust に知らせ、メニューの「ボードに追加…」の有効・無効と、ダイアログの間にボードの最前面の固定を
-  // 外すのに使う。固定したボードの後ろにダイアログが隠れないように（FR-701、FR-705）
-  // 押せる条件は詳細パネルのボタンと同じ。メニューの「似た画像を探す」の有効・無効にも使う（6章）
   const canFindSimilar = settings.similarity_enabled && only !== null && !!shown?.detail?.similar
-  // メニューの「ゴミ箱へ移す」と「Google 画像検索で探す」も、⌘Delete と右クリックメニューと同じ条件で押せる（6章）
   const canTrash = !aside && !settingsOpen && ids.length > 0
   const canGoogle = only !== null && !settingsOpen
   const dialogOpen = useDialogOpen()
@@ -512,7 +434,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     [],
   )
 
-  // Google 画像検索で探す（FR-612）。元URLがなければ、Rust が画像をクリップボードに写してから Google レンズを開く
   async function searchGoogle(id: number) {
     try {
       if (await invoke<boolean>('search_google', { id }))
@@ -522,22 +443,17 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     }
   }
   function searchGoogleFromMenu() {
-    // ほかのメニューの項目と同じく、ダイアログの間は効かせない
     if (only === null || !canGoogle || document.querySelector('dialog[open]')) return
     setMenuAt(null)
     searchGoogle(only)
   }
 
   const { at: menuAt, setAt: setMenuAt, ref: contextMenu } = useContextMenu()
-  // 最後に画像を追加したボード。右クリックの「「<ボード名>」に追加」の追加先（FR-712）
   const [lastBoard, setLastBoard] = useState<{ session: number; id: number; name: string } | null>(null)
-  // 一覧と拡大表示で同じメニューを出す（FR-515）。拡大表示でも WebKit の標準のメニューは出さない
   async function openContextMenu(id: number, e: React.MouseEvent) {
     e.preventDefault()
-    // 右クリックした画像を選んでいなければ、その画像だけを選ぶ（Finder と同じ）
     if (!selection.ids.has(id)) setSelection({ ids: new Set([id]), anchor: id })
     const at = { x: e.clientX, y: e.clientY }
-    // 開いた後に項目が増えて押す位置がずれないよう、ボードを読んでから開く。名前の変更や削除は開くたびに読み直す
     let last = null
     if (settings.board_enabled && !aside) {
       try {
@@ -551,10 +467,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     setLastBoard(last)
     setMenuAt(at)
   }
-  // 開いているボードのウィンドウへ運ぶ（FR-713）。選んでいない画像をつかんだら、その画像だけを選んで運ぶ（Finder と同じ）
-  // サイドバーのカテゴリとタグへ落としても分類する（FR-514）
   function startDrag(id: number, e: React.DragEvent) {
-    // ゴミ箱と見つからない画像はボードに置けず、分類もできないので、つかませない
     if (aside) return e.preventDefault()
     const dragged = selection.ids.has(id) ? order.filter((i) => selection.ids.has(i)) : [id]
     if (!selection.ids.has(id)) setSelection({ ids: new Set([id]), anchor: id })
@@ -565,9 +478,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   // 運んでいる画像。ドラッグが終わっても消さない。Tauri の drop は dragend より後に届くことがあり、
   // 次のページの中のドラッグは必ず dragstart で入れ直すため
   const carrying = useRef<number[]>([])
-  // 運んでいる画像の下にあるサイドバーの落とし先（data-classify の値）
   const [classifyOver, setClassifyOver] = useState<string | null>(null)
-  // 落とした所に合わせて、カテゴリを変えるかタグを付ける（FR-514）。詳細パネルと同じコマンドと結果の出し方を使う
   async function classify(target: string) {
     const ids = carrying.current
     const [kind, id] = target.split(':')
@@ -588,7 +499,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     setRecentTags((r) => rememberTag(r, tag.id))
     lib.update((d) => editImages(d, ids, (i) => (i.tags.includes(tag.id) ? i : { ...i, tags: [...i.tags, tag.id] })))
   }
-  // Tauri のドラッグのイベントのうち、ページの中の画像のもの（paths が空）
   function carry(type: 'enter' | 'over' | 'drop' | 'leave', at: { x: number; y: number } | null) {
     const target = at && classifyAt(at)
     setClassifyOver(type === 'drop' ? null : target)
@@ -602,7 +512,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
       setResult({ kind: 'error', message: `ボードに追加できません（${e}）` })
     }
   }
-  // 「似た画像を探す」（FR-601）。結果の画像から押すと基準が入れ替わる。戻る履歴は作らない
   async function findSimilar() {
     const image = selectedImage
     if (!image || !canFindSimilar || document.querySelector('dialog[open]')) return
@@ -626,11 +535,9 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
         color: image.color,
       },
     })
-    // 組の結果は保存しないので、似た画像の結果に入れ替える
     setGroups(null)
     setZoom(false)
   }
-  // 「画像で探す」（FR-608）。ライブラリの外の画像1枚を基準に探す。画像は取り込まない
   const [searchingFile, setSearchingFile] = useState(false)
   async function searchByImage(paths: string[]) {
     if (searchingFile || !settings.similarity_enabled) return
@@ -675,19 +582,16 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     })
     if (path) searchByImage([path])
   }
-  // ファイルをドラッグしている間の「画像で探す」の状態。null はドラッグしていない（FR-608）
   const [fileDrag, setFileDrag] = useState<'outside' | 'over' | null>(null)
   function closeSimilar() {
     if (!similar) return
     restoreTop.current = entryTop.current
     setSimilar(null)
   }
-  // メニューの「似た画像を探す」（⇧⌘F）。入力欄の中では効かせない。ダイアログの間は findSimilar が止める（6章）
   function findSimilarFromMenu() {
     if (!document.hasFocus() || document.activeElement?.closest('input, textarea, select')) return
     findSimilar()
   }
-  // 元が同じ画像の組を探す（FR-611）。探している間もほかの操作を続けられる。中止したら結果を出さない
   async function findGroups() {
     if (!settings.similarity_enabled || originSearch || document.querySelector('dialog[open]')) return
     setSettingsKind(null)
@@ -712,20 +616,14 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     restoreTop.current = entryTop.current
     setGroups(null)
   }
-  // 知らない観点（後の版で足した観点）の保存した値は残す
   const saveWeights = () => changeSettings({ similarity_weights: { ...settings.similarity_weights, ...weights } })
-  // OFF にしたら結果のモードを閉じる
   if (similar && !settings.similarity_enabled) setSimilar(null)
   if (groups && !settings.similarity_enabled) setGroups(null)
-  // 帯に出す基準画像のサムネイルも隠すモードでは出さない（FR-513）。結果を閉じる
   if (hiding && similar && similar.base !== null && lib.data.images.some((i) => i.id === similar.base && i.hidden))
     setSimilar(null)
 
-  // ボードの「ギャラリーで表示」（FR-701）。絞り込みを外して画像を選び、見える所までスクロールする。
-  // ゴミ箱と見つからない画像は、その一覧を開いて選ぶ
   const [revealed, setRevealed] = useState<{ id: number } | null>(null)
   function revealImage(id: number) {
-    // 確認のダイアログは開いたときの選択を対象にする。その下で選択を変えない
     if (document.querySelector('dialog[open]')) return
     const next = trash.some((i) => i.id === id) ? 'trash' : missing.some((i) => i.id === id) ? 'missing' : null
     if (!next && !data.images.some((i) => i.id === id)) {
@@ -741,7 +639,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     setSelection({ ids: new Set([id]), anchor: id })
     setRevealed({ id })
   }
-  // リスナーは一度だけ登録する。呼ばれたときに今の描画の関数を使うよう、ref を通す
   const handlers = {
     scan,
     onKey,
@@ -763,7 +660,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     const unlisten = [
       // このウィンドウ宛てのイベントは、ウィンドウの listen で受ける
       getCurrentWindow().listen<number>('gallery-reveal', (e) => latest.current.revealImage(e.payload)),
-      // 終わった後に届いた進み具合で、結果を戻さない
       getCurrentWindow().listen<BackfillCounts>('backfill-progress', (e) =>
         setBackfill((b) => (b?.running ? { ...b, counts: e.payload } : b)),
       ),
@@ -772,18 +668,14 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
         setModelFetch((m) => (m?.running ? { ...m, progress: e.payload } : m)),
       ),
       listen<ImportProgress>('import-progress', (e) => setProgress(e.payload)),
-      // 終わった後に届いた進み具合で、表示を戻さない
       listen<ImportProgress>('scan-progress', (e) => setScanning((s) => s && e.payload)),
       listen('switch-library', () => latest.current.leave()),
       listen('open-board', () => latest.current.openBoard()),
-      // 操作の対象は手前のウィンドウ。ボードのウィンドウが手前なら追加しない
       listen('add-to-board', () => document.hasFocus() && latest.current.addToBoard()),
       listen('find-similar', () => latest.current.findSimilarFromMenu()),
       listen('find-origin-groups', () => latest.current.findGroups()),
       listen('search-google', () => latest.current.searchGoogleFromMenu()),
-      // 終わった後に届いた進み具合で、表示を戻さない
       getCurrentWindow().listen<ImportProgress>('origin-progress', (e) => setOriginSearch((s) => s && e.payload)),
-      // 「画像で探す」に落としたら探し、ほかの場所に落としたら取り込む（FR-608）
       getCurrentWebview().onDragDropEvent((e) => {
         const p = e.payload
         if (p.type === 'enter') {
@@ -811,7 +703,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     if (paths) start(paths)
   }
 
-  // ゴミ箱（FR-511）。移した画像は手元の一覧から外し、ゴミ箱は読み直す
   async function trashImages(targets: number[]) {
     let r: Done
     try {
@@ -827,11 +718,8 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     reloadTrash()
   }
 
-  // 「1枚にまとめる…」（FR-610）。類似画像検索の結果のモードで2枚以上を選んだときだけ。開いたときの画像を持つ
   const [merging, setMerging] = useState<Image[] | null>(null)
   const canMerge = !!similar && !aside && selected.length >= 2
-  // 失敗したら reject してダイアログに理由を出す。途中まで進んだかもしれないので、どちらでも一覧を読み直す。
-  // ゴミ箱へ移した画像は手元の一覧から消えるので、結果のモードの一覧からも外れる
   async function mergeImages(keep: number, category: number | null, tags: number[]) {
     const remove = merging!.filter((i) => i.id !== keep).map((i) => i.id)
     let r: Merged
@@ -852,7 +740,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     setSimilar(null)
     setGroups(null)
     setSelection(EMPTY_SELECTION)
-    // タグの統合や削除はゴミ箱と見つからない画像にも効くので、開くたびに読み直す
     if (next === 'trash') reloadTrash()
     else reloadMissing()
   }
@@ -870,7 +757,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     reloadMissing()
   }
 
-  // 戻した画像はタグとメモも含めて一覧に戻るので、両方を読み直す
   async function restoreImages() {
     let r: Restored
     try {
@@ -890,7 +776,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     reloadTrash()
   }
 
-  // ids があれば選んだ画像だけを、なければゴミ箱の画像をすべて完全に削除する
   async function purge(targets?: number[]) {
     let r: Done
     try {
@@ -904,13 +789,10 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     reloadTrash()
   }
 
-  // タグ管理（FR-408）。変わるのはタグの行と画像のタグだけなので、一覧を読み直さずに手元の値を変える
-  // from のタグを画像と絞り込みの条件から外す。into があれば代わりに付ける
   function forgetTag(from: number, into: number | null) {
     lib.update((d) => dropTag(d, from, into))
     setFilter((f) => {
       const tags = swapTag(f.tags, from, into)
-      // 統合先を選んでいれば、除くからは外す。選ぶと除くは重ならない
       return { ...f, tags, excludeTags: swapTag(f.excludeTags, from, into).filter((t) => !tags.includes(t)) }
     })
   }
@@ -923,7 +805,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     forgetTag(id, null)
   }
 
-  // 隠す印を付け外しする（FR-513）。隠すモードの間に付けた画像は一覧から消え、選択も外れる
   async function mark(targets: number[], hidden: boolean) {
     try {
       await invoke('set_hidden', { ids: targets, hidden })
@@ -937,7 +818,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   const reveal = (id?: number) =>
     invoke('show_in_finder', { id }).catch((e) => setResult({ kind: 'error', message: `Finder で開けません（${e}）` }))
 
-  // 確認ダイアログで答えを待っている、元に戻せない操作。パネルのボタンと右クリックのどちらからも出す
   const [asking, setAsking] = useState<'purge' | 'empty' | 'forget' | null>(null)
   const askedName = selected.length === 1 ? `「${selected[0].file_name}」` : `選んだ画像 ${ids.length}枚`
   const menu = imageMenu(aside ?? 'gallery', {
@@ -949,8 +829,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     unmarked: selected.some((i) => !i.hidden),
     marked: selected.some((i) => i.hidden),
   })
-  // 右クリックからのカテゴリの変更（FR-416）。1つ上がない画像を含むと null
-  // 開いたときの画像を持つ。移した画像が絞り込みから外れて選択が空になっても、閉じるまでダイアログを描けるように
   const [changingCategory, setChangingCategory] = useState<Image[] | null>(null)
   const up = parentMoves(selected, data.categories)
   async function moveUp() {
@@ -996,10 +874,8 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
 
   const skipped = result?.kind === 'report' || result?.kind === 'scan' ? result.report.skipped : []
 
-  // 差分検出のスキップの一覧の行を差し替える。一覧は保存しないので、ステータスバーの結果が持つ
   const editSkipped = (edit: (list: Skipped[]) => Skipped[]) =>
     setResult((r) => (r?.kind === 'scan' ? { ...r, report: { ...r.report, skipped: edit(r.report.skipped) } } : r))
-  // 対応していない形式のファイルを _未対応ファイル/ へ移す（FR-108）。移した行と移せなかった行を差し替える
   async function setAsideFiles(paths: string[]) {
     let next: Skipped[]
     try {
@@ -1010,7 +886,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     const byPath = new Map(next.map((s) => [s.path, s]))
     editSkipped((list) => list.map((s) => byPath.get(s.path) ?? s))
   }
-  // 重複を整理する（FR-109）。失敗したら reject してダイアログに理由を出す。登録済みの画像を移したかもしれないので、どちらでも読み直す
   async function tidy(keepRegistered: boolean) {
     const s = tidying!
     try {
@@ -1020,7 +895,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     }
     editSkipped((list) => list.filter((x) => x.path !== s.path))
   }
-  // 組ごとの見出しの行（FR-611）。「1枚にまとめる…」は組の全部の画像でダイアログを開く
   const sections = useMemo(() => {
     let start = 0
     return shownGroups?.map((g) => {
@@ -1081,8 +955,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
         onLeave={leave}
       />
 
-      {/* 設定の間は、下に残したサイドバー・帯・一覧・詳細パネルを操作させない（display: contents の入れ物）。
-          サイドバーを外さず残すのは、閉じたときにタグの検索の文字や開閉を戻すため */}
       <div className="gallery__main" inert={settingsOpen}>
         <Sidebar
           gallery={data}
@@ -1146,7 +1018,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
           detailShown={detailShown}
           onToggleDetail={() => toggleDetail()}
         >
-          {/* 拡大表示の間は、サムネイルの大きさの代わりに画像の倍率を出す。後ろに隠れたサムネイルを変えても見えないため */}
           {zoomed && zoomView.frame ? (
             <>
               {people.length > 0 && (
@@ -1159,7 +1030,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
           ) : (
             !zoomed && <ThumbSlider width={thumbWidth} onChange={(thumb_width) => changeSettings({ thumb_width })} />
           )}
-          {/* 拡大表示の間は、結果のモードの「閉じる」の代わりに拡大表示の「閉じる」を出す。Escape も拡大表示を先に閉じる */}
           {(zoomed || similar || groups) && (
             <button
               type="button"
@@ -1203,7 +1073,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
               id === null ? EMPTY_SELECTION : select(s, order, id, { shift: e.shiftKey, meta: e.metaKey }),
             )
           }
-          // ゴミ箱の元の画像は画面から読めず、見つからない画像は元の画像がないので、拡大表示しない
           onOpen={() => !aside && setZoom(true)}
           onContextMenu={openContextMenu}
           onEnclose={setSelection}
@@ -1218,7 +1087,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
           <ZoomPanel
             zoom={zoomView}
             image={zoomed}
-            // 元の画像のパスがわかるまではサムネイルを出す
             src={convertFileSrc(shown?.detail?.path ?? `${root}/.kura/thumbs/${zoomed.hash}.jpg`)}
             onPrev={at > 0 ? () => step(-1) : undefined}
             onNext={at < order.length - 1 ? () => step(1) : undefined}
@@ -1227,7 +1095,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
           />
         )}
 
-        {/* 閉じる動きの間は、フォーカスもクリックも受けない */}
         <div className="gallery__detail-slot" inert={detailMotion === 'closing'}>
           {!detailOpen ? null : inTrash ? (
             <TrashPanel
@@ -1273,7 +1140,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
               onTrash={trashImages}
               onMark={mark}
               onReveal={reveal}
-              // ゴミ箱と見つからない画像を開いている間は、この詳細パネルを出さない
               onOpen={() => setZoom(true)}
               onAddToBoard={settings.board_enabled ? addToBoard : undefined}
               onFindSimilar={settings.similarity_enabled ? findSimilar : undefined}
@@ -1456,7 +1322,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
             title={result?.kind === 'scan' ? '登録しなかったファイル' : undefined}
             skipped={skipped}
             {...(result?.kind === 'scan' && {
-              // 登録済みの画像がゴミ箱か「見つからない」にあれば、残す場所がないので出さない
               canTidy: (s) => data.images.some((i) => i.id === s.existing),
               onTidy: setTidying,
               onSetAside: setAsideFiles,
@@ -1478,7 +1343,6 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   )
 }
 
-// このウィンドウで dialog 要素を開いているか
 function useDialogOpen() {
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -1489,7 +1353,6 @@ function useDialogOpen() {
   return open
 }
 
-// 類似画像検索の結果の帯に出す基準画像のサムネイル。ratio と color は読み込むまでの場所と色
 type Lead = { src: string; name: string; ratio?: string; color?: string }
 
 // macOS の wry はドラッグの位置を、型は PhysicalPosition だがポイント（CSS のピクセルと同じ）で、
@@ -1500,20 +1363,16 @@ function measureTitleBar() {
   const win = getCurrentWindow()
   Promise.all([win.outerSize(), win.scaleFactor()]).then(
     ([size, scale]) => (titleBar = Math.max(0, size.height / scale - innerHeight)),
-    // モックの画面にはウィンドウがないので、差はないものとする
     () => (titleBar = 0),
   )
 }
 
-// 今のドラッグがページの中の画像のものか。入ったとき（enter）の paths で決める
 let pageDrag = false
 
-// Tauri のドラッグの位置の下にある、サイドバーの落とし先（FR-514）
 function classifyAt({ x, y }: { x: number; y: number }) {
   return document.elementFromPoint(x, y - titleBar)?.closest<HTMLElement>('[data-classify]')?.dataset.classify ?? null
 }
 
-// Tauri のドラッグの位置が「画像で探す」の上か（FR-608）
 function onSearchByImage({ x, y }: { x: number; y: number }) {
   const r = document.getElementById(SEARCH_BY_IMAGE)?.getBoundingClientRect()
   return !!r && x >= r.left && x <= r.right && y - titleBar >= r.top && y - titleBar <= r.bottom

@@ -8,21 +8,15 @@ import './ZoomPanel.css'
 type Props = {
   zoom: Zoom
   image: Image
-  // 画像のファイルの URL
   src: string
-  // 前後の画像へ移る。端の画像では渡さず、< > を出さない
   onPrev?: () => void
   onNext?: () => void
-  // 右クリック。一覧と同じメニューを出す（FR-515）
   onContextMenu: (e: React.MouseEvent) => void
-  // 重ねる骨格（FR-606）。人物ごとに [x, y, スコア] × 17。重ねないときは空
   people: number[][]
 }
 
-// 拡大表示（FR-508）。一覧と同じ場所に重ねて出す
 export default function ZoomPanel({ zoom, image, src, onPrev, onNext, onContextMenu, people }: Props) {
   const { view, frame } = zoom
-  // 枠を測った後の画像の置き方。骨格も同じ場所に重ねる
   const placed = frame && {
     // 枠の中央から view の分ずらし、倍率の大きさで描く。transform の拡大ではぼけるので幅で描く
     position: 'absolute' as const,
@@ -37,7 +31,6 @@ export default function ZoomPanel({ zoom, image, src, onPrev, onNext, onContextM
       onContextMenu={onContextMenu}
       className={
         'gallery__zoom' +
-        // 枠からはみ出していて動かせるときだけ、つかめる形のカーソルにする
         (frame &&
         (image.width * scaleOf(view, image, frame) > frame.width ||
           image.height * scaleOf(view, image, frame) > frame.height)
@@ -54,9 +47,7 @@ export default function ZoomPanel({ zoom, image, src, onPrev, onNext, onContextM
         style={{
           aspectRatio: `${image.width} / ${image.height}`,
           background: image.color,
-          ...(placed ||
-            // 枠を測るまでは、小さい画像も枠いっぱいに広げ、縦横比を保ったまま収める
-            { width: `min(100cqw, calc(100cqh * ${image.width / image.height}))` }),
+          ...(placed || { width: `min(100cqw, calc(100cqh * ${image.width / image.height}))` }),
         }}
       />
       {placed && people.length > 0 && <Skeleton people={people} image={image} style={placed} />}
@@ -78,7 +69,6 @@ export default function ZoomPanel({ zoom, image, src, onPrev, onNext, onContextM
   )
 }
 
-// ツールバーに出す画像の倍率。拡大表示の間、サムネイルの大きさのスライダーの代わりに出す
 export function ZoomSlider({ zoom, image, frame }: { zoom: Zoom; image: Size; frame: Size }) {
   const { view, zoomBy } = zoom
   const range = zoomRange(image, frame)
@@ -96,7 +86,6 @@ export function ZoomSlider({ zoom, image, frame }: { zoom: Zoom; image: Size; fr
       >
         <Icon d={ICONS.zoomOut} />
       </button>
-      {/* 倍率は掛け算で変わるので、つまみの位置は倍率の対数にする */}
       <input
         className="slider"
         type="range"
@@ -139,7 +128,6 @@ const Chevron = ({ d }: { d: string }) => (
   </svg>
 )
 
-// 骨格を画像と同じ場所に重ねる。viewBox を関節の座標の入れ物にし、線の太さは倍率によらず同じにする
 function Skeleton({ people, image, style }: { people: number[][]; image: Size; style: React.CSSProperties }) {
   const box = poseBox(image)
   const { lines, joints } = skeleton(people)
@@ -153,7 +141,6 @@ function Skeleton({ people, image, style }: { people: number[][]; image: Size; s
       style={{ ...style, aspectRatio: `${image.width} / ${image.height}` }}
       aria-hidden="true"
     >
-      {/* 黒い縁を下に敷き、上に白を重ねる。明るい写真にも暗い写真にも見えるように */}
       <path className="zoom__pose-edge" d={bones} />
       <path className="zoom__pose-edge zoom__pose-joint" d={dots} />
       <path className="zoom__pose-line" d={bones} />

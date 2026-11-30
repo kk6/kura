@@ -3,7 +3,6 @@ import { expect, test, type Page } from './fixtures'
 
 type TauriWindow = { __TAURI_INTERNALS__: { invoke(cmd: string, args?: unknown): Promise<unknown> } }
 
-// モックではボードの専用ウィンドウを開けない。ギャラリーは開く要求をコンソールに出し、ボードの画面は ?board で開く
 const boardWindowRequests = (page: Page) => {
   const opened: string[] = []
   page.on('console', (m) => m.text() === 'board window' && opened.push(m.text()))
@@ -16,7 +15,6 @@ async function openGallery(page: Page) {
   await expect(page.getByRole('contentinfo')).toContainText('差分を反映')
 }
 
-// メニューの「アイデアボードを開く」（⌘B）。Rust はメニューを選ぶと open-board を送るだけなので、その送信を真似る
 const menuOpenBoard = (page: Page) =>
   page.evaluate(() =>
     (window as unknown as TauriWindow).__TAURI_INTERNALS__.invoke('plugin:event|emit', {
@@ -65,7 +63,6 @@ test('設定でアイデアボードを OFF にするとボタンとメニュー
   await page.keyboard.press('Escape')
   await menuOpenBoard(page)
 
-  // OFF は開き直しても残る
   await openGallery(page)
   await expect(button).toHaveCount(0)
   await page.getByRole('button', { name: '設定' }).click()
@@ -97,7 +94,6 @@ test('ボードがなければ「ボードを作成」を出し、キャンセ�
 
   await page.getByRole('button', { name: 'ボードを作成' }).click()
   await expect(name).toHaveValue('新しいボード')
-  // 開くときの動きが終わってから撮る
   await expect(dialog).toHaveCSS('opacity', '1')
   await page.screenshot({ path: 'test-results/board-create.png' })
   await dialog.getByRole('button', { name: 'キャンセル' }).click()
@@ -109,7 +105,6 @@ test('ボードがなければ「ボードを作成」を出し、キャンセ�
   await expect(select).toHaveValue('1')
   await expect(page.getByRole('main', { name: 'キャンバス：新しいボード' })).toBeVisible()
 
-  // 名前の検査：空白だけ、NFC と大文字小文字の違いだけの重複、101文字はエラー。100文字と / は使える
   await page.getByRole('button', { name: '新しいボード' }).click()
   await expect(name).toHaveValue('新しいボード 2')
   for (const [bad, message] of [
@@ -148,7 +143,6 @@ test('ボードがなければ「ボードを作成」を出し、キャンセ�
   await expect(page.getByRole('main', { name: 'キャンバス：構図' })).toBeVisible()
   await page.screenshot({ path: 'test-results/board-toolbar.png' })
 
-  // 閉じて開き直すと最後に使ったボードを出す
   await page.reload()
   await expect(page.getByRole('main', { name: 'キャンバス：構図' })).toBeVisible()
   expect(errors).toEqual([])
@@ -174,7 +168,6 @@ test('ボードの削除は名前と配置の件数を示し、キャンセル�
 
   await remove()
   await expect(confirm).toContainText('「構図」と、置いた画像 3枚の配置を削除します。元の画像はライブラリに残ります。')
-  // 開くときの動きが終わってから撮る
   await expect(confirm).toHaveCSS('opacity', '1')
   await page.screenshot({ path: 'test-results/board-delete.png' })
   await confirm.getByRole('button', { name: 'キャンセル' }).click()
@@ -186,11 +179,9 @@ test('ボードの削除は名前と配置の件数を示し、キャンセル�
   await expect(choose.getByRole('button')).toHaveText(['削除できない1枚'])
   await page.screenshot({ path: 'test-results/board-choose.png' })
 
-  // 最後に使ったボードが削除済みなら、開き直しても選択画面を出す
   await page.reload()
   await expect(choose).toBeVisible()
 
-  // 削除に失敗したらボードを開いたままエラーを出す
   await choose.getByRole('button', { name: /削除できない/ }).click()
   await remove()
   await confirm.getByRole('button', { name: '削除する' }).click()
@@ -226,7 +217,6 @@ test('最後に使ったボードを開けなければ、選択画面にして�
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-// メニューの「ボードに追加…」（⇧⌘B）。Rust はメニューを選ぶと add-to-board を送るだけなので、その送信を真似る
 const menuAddToBoard = (page: Page) =>
   page.evaluate(() =>
     (window as unknown as TauriWindow).__TAURI_INTERNALS__.invoke('plugin:event|emit', {
@@ -287,7 +277,6 @@ test('詳細パネルの「ボードに追加」で追加先を選び、キャ�
   const items = canvas.getByRole('img')
   await expect(items).toHaveCount(2)
   await expect(canvas.locator('.board__item--selected')).toHaveCount(2)
-  // 追加分がすべてキャンバスの中に見える
   const area = (await canvas.boundingBox())!
   for (const box of await Promise.all([items.nth(0).boundingBox(), items.nth(1).boundingBox()])) {
     expect(box!.x).toBeGreaterThanOrEqual(area.x)
@@ -320,7 +309,6 @@ test('右クリックとメニューから開くダイアログは最後のボ�
     ),
   )
 
-  // 選んでいない画像を右クリックすると、その画像だけを選ぶ
   await thumbs.nth(0).click()
   await thumbs.nth(3).click({ button: 'right' })
   await expect(page.locator('.list__thumb--selected')).toHaveCount(1)
@@ -359,7 +347,6 @@ test('右クリックの「「<ボード名>」に追加」は最後に追加し
           { id: 1, name: '構図', placement_count: 0, updated_at: 2 },
           { id: 2, name: '服のしわ', placement_count: 0, updated_at: 1 },
         ],
-        // 開いただけのボードは、最後に追加したボードにならない
         last: 1,
         next: 3,
       }),
@@ -368,7 +355,6 @@ test('右クリックの「「<ボード名>」に追加」は最後に追加し
   await thumbs.nth(0).click({ button: 'right' })
   await expect(page.getByRole('menuitem', { name: /に追加$/ })).toHaveCount(0)
 
-  // 一度ダイアログで追加すると、次からはメニューに出て、ダイアログなしで同じボードに足す
   await page.getByRole('menuitem', { name: 'ボードに追加…' }).click()
   await dialog.getByRole('combobox', { name: '追加先' }).selectOption({ label: '服のしわ（0枚）' })
   await dialog.getByRole('button', { name: '追加' }).click()
@@ -391,7 +377,6 @@ test('右クリックの「「<ボード名>」に追加」は最後に追加し
   await expect.poll(async () => (await storedBoards(page)).boards.find((b) => b.id === 2)?.items?.length).toBe(2)
   expect(opened).toHaveLength(2)
 
-  // ボードを消すと出ない
   await page.evaluate(() =>
     (window as unknown as TauriWindow).__TAURI_INTERNALS__.invoke('delete_board', { session: 1, id: 2 }),
   )
@@ -400,7 +385,6 @@ test('右クリックの「「<ボード名>」に追加」は最後に追加し
   await expect(page.getByRole('menuitem', { name: /に追加$/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
-  // アイデアボードが OFF の間は出ない
   await thumbs.nth(1).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'ボードに追加…' }).click()
   await dialog.getByRole('button', { name: '追加' }).click()
@@ -475,7 +459,6 @@ test('ボードで1枚をドラッグすると、その配置だけが動いて�
   await page.goto('/?board')
   const items = page.getByRole('main', { name: /キャンバス/ }).getByRole('img')
   await expect(items).toHaveCount(2)
-  // 追加した2枚が選ばれている。選択を外してから1枚だけを動かす
   const area = (await page.getByRole('main', { name: /キャンバス/ }).boundingBox())!
   await page.mouse.click(area.x + 10, area.y + 10)
   await expect(page.locator('.board__item--selected')).toHaveCount(0)
@@ -519,7 +502,6 @@ test('保存の状態を示し、保存できなければ位置を残して再�
   await expect.poll(async () => (await item.boundingBox())!.x).toBeGreaterThan(box.x + 30)
   expect((await storedBoards(page)).boards[0].items![0].geometry).toEqual(before)
 
-  // Rust の保存待ち（閉じる・終了・切り替え）は、保存できないので失敗を受け取る
   const emitFlush = (id: number) =>
     page.evaluate(
       (id) =>

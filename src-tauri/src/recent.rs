@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 
 const MAX: usize = 10;
 
-// ライブラリの外（アプリのデータフォルダ）に置くので、外付けドライブが外れていても読める
 pub fn load(file: &Path) -> Vec<PathBuf> {
     fs::read(file)
         .ok()
@@ -20,7 +19,6 @@ pub fn push(file: &Path, library: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(list)
 }
 
-/// 見つからないライブラリを一覧から外す（FR-106）。フォルダには触れない
 pub fn remove(file: &Path, library: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut list = load(file);
     list.retain(|p| p != library);
@@ -28,7 +26,6 @@ pub fn remove(file: &Path, library: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(list)
 }
 
-/// 一覧のうち、フォルダが見つからないもの。開くとき（library::open）と同じ判定にする
 pub fn missing(list: &[PathBuf]) -> Vec<PathBuf> {
     list.iter().filter(|p| !p.is_dir()).cloned().collect()
 }
@@ -105,7 +102,6 @@ mod tests {
         assert_eq!(list, [library.clone()]);
         assert_eq!(load(&file), [library.clone()]);
         assert!(library.is_dir());
-        // 開き直せば一覧に戻る
         push(&file, Path::new("/Volumes/外したドライブ/ライブラリ")).unwrap();
         assert_eq!(load(&file).len(), 2);
     }

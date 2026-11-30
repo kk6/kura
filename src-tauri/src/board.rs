@@ -1,6 +1,3 @@
-//! ライブラリの中に置くボードの保存。`Access::with` から呼ぶ。開いたライブラリのトークンの検査と
-//! DB への書き込みを同じ Current のロックの中で行い、切り替えの途中で別のライブラリへ書かないため
-
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -77,7 +74,6 @@ impl Default for Viewport {
     }
 }
 
-/// 元画像に対する0〜1の範囲。反転と回転の前の向きで持ち、加工を変えても切り抜く場所がずれないようにする
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Crop {
     pub x: f64,
@@ -117,7 +113,6 @@ pub struct Source {
     pub width: i64,
     pub height: i64,
     pub status: SourceStatus,
-    /// 元画像の隠す印（FR-513）。隠すモードの間に無地の箱で描くのは画面側。完全に削除した画像は false
     pub hidden: bool,
 }
 
@@ -130,7 +125,6 @@ pub struct Item {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ItemDraft {
-    /// None なら新しい配置として採番する。返った ID を以後の保存と Undo で使い続け、同じ配置として扱う
     pub id: Option<PlacementId>,
     pub source_id: SourceId,
     pub geometry: Geometry,
@@ -181,7 +175,6 @@ pub struct Summary {
 pub struct List {
     pub boards: Vec<Summary>,
     pub last_board_id: Option<BoardId>,
-    /// 最後に画像を追加したボード（FR-712）
     pub last_added_board_id: Option<BoardId>,
 }
 
@@ -306,7 +299,6 @@ fn load_from(conn: &Connection, id: BoardId) -> Result<Board, String> {
     Ok(board)
 }
 
-/// 3列目から始まる配置の寸法と加工の列（width から stack_order まで）を読む
 fn geometry(r: &rusqlite::Row) -> rusqlite::Result<Geometry> {
     Ok(Geometry {
         width: r.get(2)?,
@@ -363,7 +355,6 @@ fn source(conn: &Connection, id: SourceId) -> Result<Source, String> {
     .ok_or_else(|| format!("ボードの画像参照が見つかりません（{}）", id.0))
 }
 
-/// 新しい配置の画像参照は画面から受け取らず DB から引く。ゴミ箱・見つからない画像は追加させない
 pub fn sources(
     lib: &Library,
     expected: LibrarySession,
@@ -390,8 +381,6 @@ pub fn sources(
         .collect()
 }
 
-/// 開いたままのボードが、ギャラリーでの削除・復元・名前変更の後に元画像の今の状態を引く（FR-104、FR-511）。
-/// 編集は終わらせない。取り消しの履歴にある外した配置の分も引けるよう、ボードではなく参照 ID で受ける
 pub fn refresh(
     lib: &Library,
     expected: LibrarySession,
@@ -445,7 +434,6 @@ fn begin(lib: &mut Library, board: Board) -> EditingBoard {
     EditingBoard { edit, board }
 }
 
-/// 作成と初期配置をまとめて確定し、途中で失敗しても空のボードだけを残さない
 pub fn create(
     lib: &mut Library,
     expected: LibrarySession,
@@ -455,7 +443,6 @@ pub fn create(
     create_with(lib, expected, input_name, snapshot, false)
 }
 
-/// added なら、最後に画像を追加したボードも同じトランザクションで変える
 fn create_with(
     lib: &mut Library,
     expected: LibrarySession,
@@ -486,7 +473,6 @@ fn create_with(
     Ok(begin(lib, board))
 }
 
-/// 同じボードを開き直しても前の編集トークンを失効させる。前に開いた画面の遅れた保存で上書きさせないため
 pub fn open(
     lib: &mut Library,
     expected: LibrarySession,
@@ -572,7 +558,6 @@ pub fn delete(lib: &mut Library, expected: LibrarySession, id: BoardId) -> Resul
     Ok(())
 }
 
-/// 「ボードに追加」の追加先。JSON では `{"board": 3}` か `{"new": "名前"}`
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Target {
@@ -586,15 +571,10 @@ pub struct Added {
     pub placements: Vec<PlacementId>,
 }
 
-/// 追加した画像を収める正方形の枠の辺。ボード上の長さ
 const CELL: f64 = 240.0;
 const GAP: f64 = 24.0;
-/// 既存の配置と追加分の間。追加分のまとまりを見分けやすくするため
 const MARGIN: f64 = 96.0;
 
-/// ボードと配置と最後のボードをまとめて確定し、途中で失敗しても半端なボードや配置を残さない（FR-701）。
-/// そのボードの編集は終わらせる。画面が持つ配置には追加分がなく、そのまま保存すると追加分を消すため。
-/// ボードのウィンドウは開き直して追加分を読む
 pub fn add(
     lib: &mut Library,
     expected: LibrarySession,
@@ -651,8 +631,6 @@ pub fn add(
     }
 }
 
-/// 既存の配置を動かさないよう、追加分はその右に並べる。空のボードでは原点を中心にする（FR-701）
-/// at があればその点を中心に、なければ既存の配置の右（空なら原点を中心）に格子状に並べる
 fn place(existing: &[Item], sources: &[Source], at: Option<Point>) -> Vec<ItemDraft> {
     let columns = (sources.len() as f64).sqrt().ceil() as usize;
     let rows = sources.len().div_ceil(columns);
@@ -695,7 +673,6 @@ fn place(existing: &[Item], sources: &[Source], at: Option<Point>) -> Vec<ItemDr
         .collect()
 }
 
-/// 配置全体の外枠。切り抜きは見ないので、描いた範囲より大きくはなっても小さくはならず、追加分が重ならない
 fn bounds(items: &[Item]) -> Option<(f64, f64, f64, f64)> {
     items
         .iter()
@@ -713,16 +690,12 @@ fn bounds(items: &[Item]) -> Option<(f64, f64, f64, f64)> {
         .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
 }
 
-/// 1枚にまとめた（FR-610）ときに、配置の元画像を置き換えた参照。開いているボードが取り消しの履歴を直すのに使う
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Replaced {
     pub from: SourceId,
     pub to: Source,
 }
 
-/// from の画像の配置を、to の画像に置き換える（FR-610、ADR-0033）。取り消しの履歴の分（active = 0）も置き換え、
-/// 開いているボードが履歴から戻しても、元画像を変えた保存として断られないようにする。
-/// 置き換えた配置のあるボードは revision を進め、開く前の編集の遅れた保存で戻させない。配置がなければ None
 pub(crate) fn replace_image(
     tx: &Transaction,
     from: i64,
@@ -777,8 +750,6 @@ pub(crate) fn replace_image(
     Ok(Some((Replaced { from, to }, boards)))
 }
 
-/// boards のどれかを編集していれば終える。画面が持つ配置は DB と違うので、そのまま保存させないため。
-/// ボードのウィンドウは開き直して今の配置を読む
 pub(crate) fn end_edit(lib: &mut Library, boards: &[BoardId]) {
     if lib
         .board_session
@@ -789,8 +760,6 @@ pub(crate) fn end_edit(lib: &mut Library, boards: &[BoardId]) {
     }
 }
 
-/// width×height の画像に置き換えた配置。見えている部分の中心（回転の後）と表示の幅を保ち、高さは縦横比に合わせ、
-/// トリミングは外す。回転・反転・グレースケール・重なり順は保つ。画面の replacedGeometry と同じ計算
 pub(crate) fn replaced(g: &Geometry, width: f64, height: f64) -> Geometry {
     let (w, h) = (g.width * g.scale, g.height * g.scale);
     let c = g.crop.unwrap_or(Crop {
@@ -822,8 +791,6 @@ pub(crate) fn replaced(g: &Geometry, width: f64, height: f64) -> Geometry {
     }
 }
 
-/// revision は同じ編集トークンの中で増やす。失敗した保存は revision を使わず、同じ値で再試行できる。
-/// 成功の応答に編集と revision を返し、画面が遅れて届いた応答を捨てられるようにする
 pub fn save(
     lib: &mut Library,
     edit: Edit,
@@ -834,15 +801,12 @@ pub fn save(
     write_edit(lib, edit, revision, false, |_| Ok(snapshot.clone()))
 }
 
-/// ボードに落とした点。ボード上の座標
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 pub struct Point {
     pub x: f64,
     pub y: f64,
 }
 
-/// 一覧からボードのウィンドウへドラッグした画像を、落とした点を中心に並べて保存する（FR-713）。
-/// 「ボードに追加」と違い編集を終わらせない。画面が追加を取り消しの1操作として履歴に積むため
 pub fn drop_images(
     lib: &mut Library,
     edit: Edit,
@@ -866,8 +830,6 @@ pub fn drop_images(
     })
 }
 
-/// 今の編集から revision の保存として、build が保存済みのボードから作った配置を書く。
-/// added なら、最後に画像を追加したボードもこのボードにする
 fn write_edit(
     lib: &mut Library,
     edit: Edit,

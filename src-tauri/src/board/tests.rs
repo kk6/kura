@@ -616,7 +616,6 @@ fn 新しいボードへの追加は名前付きで作り中央付近に縦横�
             (g.width * g.scale, g.height * g.scale)
         })
         .collect();
-    // 共通の枠に収める。長い辺が枠と同じになる
     for (w, h) in &sizes {
         assert!((w.max(*h) - sizes[0].0.max(sizes[0].1)).abs() < 1e-9);
     }
@@ -746,7 +745,6 @@ fn 最後に画像を追加したボードは追加でだけ変わり削除で�
     assert_eq!(list(&lib, s).unwrap().last_added_board_id, None);
     add(&mut lib, s, &Target::Board(a), &[image]).unwrap();
     assert_eq!(list(&lib, s).unwrap().last_added_board_id, Some(a));
-    // 開く・作るは最後に使ったボードを変えるが、最後に追加したボードは変えない
     open(&mut lib, s, b).unwrap();
     create(&mut lib, s, "D", &empty()).unwrap();
     assert_eq!(list(&lib, s).unwrap().last_added_board_id, Some(a));
@@ -798,7 +796,6 @@ fn ドロップは落とした点を中心に並べ既存の配置を動かさ�
         Some(created.board.id)
     );
     assert_eq!(load(&lib, s, created.board.id).unwrap(), dropped.board);
-    // 同じ編集のまま次の保存ができる。取り消しはドロップした配置を外して保存する
     let undone = save(&mut lib, created.edit, 2, &created.board.snapshot()).unwrap();
     assert_eq!(undone.board.items, vec![existing]);
     assert_eq!(files(dir.path()), before);
@@ -836,7 +833,6 @@ fn 読み取り専用dbでは追加せずロック解除後に追加できる() 
     let image = put(&lib, None, "画像.png", "画像");
     let s = session(&lib);
     let created = create(&mut lib, s, "既存", &empty()).unwrap();
-    // 書き込みを断らせる理由は、上の読み取り専用dbの実際の保存エラーのテストと同じ
     lib.conn.execute_batch("PRAGMA query_only = ON").unwrap();
     let existing = add(&mut lib, s, &Target::Board(created.board.id), &[image]);
     let new = add(&mut lib, s, &Target::New("新規".into()), &[image]);
@@ -858,7 +854,6 @@ fn 追加は開いている編集を失効させ古いライブラリの要求�
     let s = session(&lib);
     let created = create(&mut lib, s, "編集中", &empty()).unwrap();
     add(&mut lib, s, &Target::Board(created.board.id), &[image]).unwrap();
-    // 追加前の内容で上書きして追加分を消さない
     assert!(save(&mut lib, created.edit, 1, &empty()).is_err());
     assert_eq!(load(&lib, s, created.board.id).unwrap().items.len(), 1);
     let reopened = open(&mut lib, s, created.board.id).unwrap();
@@ -874,7 +869,6 @@ fn 追加は開いている編集を失効させ古いライブラリの要求�
     assert!(add(&mut other, s, &Target::New("遅延".into()), &[image]).is_err());
 }
 
-// ドライブが外れた後の保存の失敗を、SQLite の I/O エラーの文言で作る。実際に外すことは単体テストではできない
 fn fail_io(current: &Mutex<Option<Library>>) {
     let r = current.with(|_| Err::<(), _>("ボードを保存できません（disk I/O error）".into()));
     assert!(r.is_err());
@@ -1009,7 +1003,6 @@ fn ドライブを読めないエラーは壊れたと読める文言を出さ�
 
     assert!(e.contains("ライブラリのドライブを読めません"), "{e}");
     assert!(!e.contains("malformed"), "{e}");
-    // ほかのエラーの文言は変えない
     let other = current
         .with(|_| Err::<(), _>("attempt to write a readonly database".into()))
         .unwrap_err();

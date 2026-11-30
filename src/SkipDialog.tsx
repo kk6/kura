@@ -15,7 +15,6 @@ const split = (path: string) => {
   return { name: path.slice(i + 1), dir: path.slice(0, i) }
 }
 
-// shortcut: 一覧から既存の画像へ移る操作（FR-204）はまだない。一覧と選択を作るタスク#6・#7 で足す
 export default function SkipDialog({
   title = '取り込まなかったファイル',
   skipped,
@@ -26,11 +25,8 @@ export default function SkipDialog({
 }: {
   title?: string
   skipped: Skipped[]
-  // 差分検出の直後の一覧でだけ渡す（スキップの一覧は保存しないため）。
-  // canTidy は「整理…」を出せる重複の行か（登録済みの画像がギャラリーにある）。FR-109
   canTidy?: (s: Skipped & { kind: 'duplicate' }) => boolean
   onTidy?: (s: Skipped & { kind: 'duplicate' }) => void
-  // 対応していない形式のファイルをまとめて _未対応ファイル/ へ移す（FR-108）。失敗は行のエラーとして返ってくる
   onSetAside?: (paths: string[]) => Promise<void>
   onClose: () => void
 }) {

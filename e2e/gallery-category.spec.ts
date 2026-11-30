@@ -12,7 +12,6 @@ test('選んだ画像のカテゴリとタグをまとめて変え、入力欄�
   const chips = detail.locator('.tag')
   const status = page.getByRole('contentinfo')
 
-  // ref_00002〜4 のカテゴリは 座り・振り返り・服飾 で、タグはない
   await thumb(page, 2).click()
   await thumb(page, 4).click({ modifiers: ['Shift'] })
   await expect(detail.getByRole('heading')).toHaveText('3枚を選んでいます')
@@ -20,12 +19,10 @@ test('選んだ画像のカテゴリとタグをまとめて変え、入力欄�
   await expect(category).toHaveAttribute('placeholder', '複数のカテゴリ')
   await expect(detail).toContainText('タグなし')
 
-  // 何も入れずに入力欄を押すと、すべてのタグを名前の順に出す
   await tagInput.click()
   const options = detail.getByRole('listbox', { name: '既存のタグ' }).getByRole('option')
   await expect(options).toHaveText(['あおり', '座り', '振り返り'])
 
-  // 大文字・小文字や正規化に関係なく、入力した文字を含む既存のタグを候補に出す
   await tagInput.fill('あお')
   await expect(options).toHaveText(['あおり'])
   await page.screenshot({ path: 'test-results/tag-candidates.png' })
@@ -35,7 +32,6 @@ test('選んだ画像のカテゴリとタグをまとめて変え、入力欄�
   await expect(chips).toHaveText(['あおり'])
   await expect(tagInput).toHaveValue('')
 
-  // 新しい名前は新しいタグとして付け、サイドバーのタグ一覧にも出す
   await tagInput.fill('立ち')
   await tagInput.press('Enter')
   await expect(chips).toHaveText(['あおり', '立ち'])
@@ -46,13 +42,11 @@ test('選んだ画像のカテゴリとタグをまとめて変え、入力欄�
     '立ち',
   ])
 
-  // 一部の画像にだけ付いているタグは枚数を出す。外すと選んだ画像のすべてから外れる
   await thumb(page, 1).click({ modifiers: ['Meta'] })
   await expect(chips).toHaveText(['あおり', '座り1/4', '立ち3/4'])
   await detail.getByRole('button', { name: '立ち を外す' }).click()
   await expect(chips).toHaveText(['あおり', '座り1/4'])
 
-  // カテゴリは、押すと未分類とツリーの順のすべてを出し、文字を入れると道筋で絞り込む
   await category.click()
   const categoryOptions = detail.getByRole('listbox', { name: 'カテゴリ' }).getByRole('option')
   await expect(categoryOptions).toHaveText([
@@ -72,14 +66,12 @@ test('選んだ画像のカテゴリとタグをまとめて変え、入力欄�
   await expect(category).toHaveValue('服飾 / 制服')
   await page.screenshot({ path: 'test-results/bulk-classify.png' })
 
-  // 付けていない入力中のタグは、選び直すと消える
   await tagInput.fill('付けないタグ')
   await thumb(page, 3).click()
   await expect(category).toHaveValue('服飾 / 制服')
   await expect(chips).toHaveText(['あおり'])
   await expect(tagInput).toHaveValue('')
 
-  // 移せなかった画像はステータスバーに件数を出し、押すと一覧を開く（モックでは ref_00007 を移せない）
   await thumb(page, 7).click({ modifiers: ['Meta'] })
   await category.click()
   await categoryOptions.filter({ hasText: /^背景$/ }).click()
@@ -107,7 +99,6 @@ test('サイドバーでカテゴリ名を変え、ドラッグで別のカテ�
   const input = sidebar.getByRole('textbox', { name: 'カテゴリ名' })
   const status = page.getByRole('contentinfo')
 
-  // 同名はエラーにして入力欄を残し、別の名前を入れ直してもらう
   await item('背景').dblclick()
   await input.fill('ポーズ')
   await input.press('Enter')
@@ -119,13 +110,11 @@ test('サイドバーでカテゴリ名を変え、ドラッグで別のカテ�
   await expect(input).toHaveCount(0)
   await expect(item('風景')).toBeVisible()
 
-  // Escape では変えない
   await item('風景').dblclick()
   await input.fill('取り消す')
   await input.press('Escape')
   await expect(item('風景')).toBeVisible()
 
-  // 掴んでいる間は、カーソルの横に何をどこへ移すかを出す
   const dialog = page.getByRole('dialog', { name: 'カテゴリを移す' })
   const label = sidebar.locator('.sidebar__drag')
   const box = async (name: string) => (await item(name).boundingBox())!
@@ -140,10 +129,8 @@ test('サイドバーでカテゴリ名を変え、ドラッグで別のカテ�
   await page.mouse.up()
   await expect(label).toHaveCount(0)
 
-  // 離すと確認する。キャンセルすれば移さない
   await expect(dialog).toContainText('「振り返り」を「服飾」の下へ移します')
   await expect(dialog.getByRole('button', { name: '移す' })).toBeFocused()
-  // 離した場所の行にマウスが乗った見た目が残るかは、ダイアログが開くタイミングで変わる。ダイアログの上へ動かして揃える
   await dialog.hover()
   await page.screenshot({ path: 'test-results/category-move-confirm.png' })
   await dialog.getByRole('button', { name: 'キャンセル' }).click()
@@ -155,7 +142,6 @@ test('サイドバーでカテゴリ名を変え、ドラッグで別のカテ�
   await expect(branch('服飾')).toContainText('振り返り')
   await expect(branch('ポーズ')).not.toContainText('振り返り')
 
-  // 自分の子孫の上では、移せないと出し、離しても何もしない
   const sit = await box('座り')
   await page.mouse.move((await box('ポーズ')).x + 10, (await box('ポーズ')).y + 10)
   await page.mouse.down()
@@ -165,7 +151,6 @@ test('サイドバーでカテゴリ名を変え、ドラッグで別のカテ�
   await expect(dialog).toHaveCount(0)
   await expect(branch('ポーズ')).toContainText('座り')
 
-  // Escape でドラッグをやめる
   await page.mouse.move(sit.x + 10, sit.y + 10)
   await page.mouse.down()
   await page.mouse.move(to.x + 10, to.y + 10, { steps: 5 })
@@ -174,14 +159,12 @@ test('サイドバーでカテゴリ名を変え、ドラッグで別のカテ�
   await page.mouse.up()
   await expect(dialog).toHaveCount(0)
 
-  // 「今後は確認しない」を選ぶと、次からは確認せずに移す
   await item('座り').dragTo(sidebar.getByRole('heading', { name: 'カテゴリ' }))
   await expect(dialog).toContainText('「座り」を一番上の階層へ移します')
   await dialog.getByRole('checkbox', { name: '今後は確認しない' }).check()
   await dialog.getByRole('button', { name: '移す' }).click()
   await expect(branch('ポーズ')).not.toContainText('座り')
 
-  // 移動先に同名があればエラーをステータスバーに出し、移さない
   await item('座り').dblclick()
   await input.fill('制服')
   await input.press('Enter')
@@ -193,7 +176,6 @@ test('サイドバーでカテゴリ名を変え、ドラッグで別のカテ�
   const saved = await page.evaluate(() => (window as unknown as TauriWindow).__TAURI_INTERNALS__.invoke('load_gallery'))
   expect((saved as { categories: unknown[] }).categories).toEqual([
     { id: 1, name: 'ポーズ', parent_id: null, collapsed: false },
-    // 名前を変えても読み仮名は残る（FR-418）
     { id: 2, name: '制服', parent_id: null, collapsed: false, reading: 'すわり' },
     { id: 3, name: '振り返り', parent_id: 4, collapsed: false },
     { id: 4, name: '服飾', parent_id: null, collapsed: false },
@@ -217,7 +199,6 @@ test('サイドバーでルート直下とカテゴリの下に新しいカテ�
       .first()
   const input = sidebar.getByRole('textbox', { name: '新しいカテゴリ名' })
 
-  // 同名はエラーにして入力欄を残す
   await sidebar.getByRole('button', { name: 'カテゴリを作る', exact: true }).click()
   await input.fill('服飾')
   await input.press('Enter')
@@ -228,7 +209,6 @@ test('サイドバーでルート直下とカテゴリの下に新しいカテ�
   await expect(input).toHaveCount(0)
   await expect(item('手')).toBeVisible()
 
-  // カテゴリの行のボタンはマウスを乗せると出る
   await item('座り').hover()
   await sidebar.getByRole('button', { name: '座り の下にカテゴリを作る' }).click()
   await input.fill('椅子')
@@ -236,7 +216,6 @@ test('サイドバーでルート直下とカテゴリの下に新しいカテ�
   await input.press('Enter')
   await expect(branch('座り')).toContainText('椅子')
 
-  // Escape では作らない
   await sidebar.getByRole('button', { name: 'カテゴリを作る', exact: true }).click()
   await input.fill('取り消す')
   await input.press('Escape')
@@ -259,7 +238,6 @@ test('カテゴリを開閉でき、閉じた状態は開き直しても残る�
   const item = (name: string) => categories.locator('.sidebar__item--category').getByText(name, { exact: true })
   const input = sidebar.getByRole('textbox', { name: '新しいカテゴリ名' })
 
-  // 深い階層を作って線を見る
   for (const [parent, name] of [
     ['座り', '椅子'],
     ['椅子', '木の椅子'],
@@ -278,7 +256,6 @@ test('カテゴリを開閉でき、閉じた状態は開き直しても残る�
   await expect(sidebar.getByRole('button', { name: 'ポーズ を開く' })).toHaveAttribute('aria-expanded', 'false')
   await expect(item('制服')).toBeVisible()
 
-  // 閉じたカテゴリの下に作るときは開く
   await item('ポーズ').hover()
   await sidebar.getByRole('button', { name: 'ポーズ の下にカテゴリを作る' }).click()
   await expect(item('座り')).toBeVisible()
@@ -307,7 +284,6 @@ test('カテゴリを子カテゴリごと削除し、件数を確かめてか�
   const uncategorized = sidebar.getByRole('listitem').filter({ hasText: '未分類' })
   await expect(uncategorized).toContainText('500')
 
-  // 消えるカテゴリの数と未分類へ移る枚数を出す。Enter だけで消さないようキャンセルを選んでおく
   await sidebar.getByRole('button', { name: '服飾 を削除する' }).click()
   await expect(dialog).toContainText('「服飾」と子カテゴリ 1個を削除します。中の画像 600枚は未分類へ移ります')
   await expect(dialog.getByRole('button', { name: 'キャンセル' })).toBeFocused()
@@ -323,7 +299,6 @@ test('カテゴリを子カテゴリごと削除し、件数を確かめてか�
   await expect(uncategorized).toContainText('1100')
   await expect(status).toContainText('完了：「服飾」を削除。未分類へ 600枚')
 
-  // 移せない画像（モックの ref_00007 は「座り」にある）があれば、カテゴリを残して知らせる
   await sidebar.getByRole('button', { name: 'ポーズ を削除する' }).click()
   await expect(dialog).toContainText('「ポーズ」と子カテゴリ 2個を削除します')
   await dialog.getByRole('button', { name: '削除する' }).click()
@@ -351,7 +326,6 @@ test('カテゴリ名の入力中に別のカテゴリを押すと、名前は�
   await expect(categories.getByRole('button', { name: '座り', exact: true })).toBeVisible()
   await expect(page.getByRole('contentinfo')).toContainText('600 / 2000枚')
 
-  // 開閉ボタンを押したときも入力をやめる
   await categories.getByRole('button', { name: '振り返り', exact: true }).dblclick()
   await sidebar.getByRole('button', { name: '服飾 を閉じる' }).click()
   await expect(input).toHaveCount(0)
@@ -368,7 +342,6 @@ test('カテゴリの右クリックで名前の変更、統合、削除を選�
   const dialog = page.getByRole('dialog', { name: '「服飾」を統合する' })
   const status = page.getByRole('contentinfo')
 
-  // 名前と読み仮名を変更…はダブルクリックと同じ欄を開き、削除…は行のゴミ箱のボタンと同じ確認を出す
   await item('背景').click({ button: 'right' })
   await expect(menu.getByRole('menuitem')).toHaveText(['名前と読み仮名を変更…', '統合…', '削除…'])
   await page.screenshot({ path: 'test-results/category-menu.png' })
@@ -380,7 +353,6 @@ test('カテゴリの右クリックで名前の変更、統合、削除を選�
   await expect(page.getByRole('dialog', { name: 'カテゴリを削除する' })).toContainText('「背景」を削除します')
   await page.keyboard.press('Escape')
 
-  // 統合先には、元のカテゴリ自身とその子孫と未分類は出さない
   await item('服飾').click({ button: 'right' })
   await menu.getByRole('menuitem', { name: '統合…' }).click()
   await expect(dialog.getByRole('button', { name: '統合する' })).toBeDisabled()
@@ -396,8 +368,6 @@ test('カテゴリの右クリックで名前の変更、統合、削除を選�
   await expect(status).toContainText('「服飾」を「背景」に統合。移した画像 600枚')
   await page.screenshot({ path: 'test-results/category-merged.png' })
 
-  // 統合先に同じ名前の子カテゴリがあれば中身も統合する。移せない画像（モックの ref_00007 は「座り」にある）があれば、
-  // そのカテゴリと親を残して知らせる
   await sidebar.getByRole('button', { name: '背景 の下にカテゴリを作る' }).click()
   await sidebar.getByRole('textbox', { name: '新しいカテゴリ名' }).fill('座り')
   await page.keyboard.press('Enter')

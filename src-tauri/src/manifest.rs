@@ -3,24 +3,19 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-/// `ml/model.json` の中身。モデルの名前・次元・ダウンロード元・スレッド数を置く1か所（NFR-11）
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Manifest {
-    // ワーカーが model.json から自分で読む。Rust は形を確かめるためだけに読む
     #[allow(dead_code)]
     pub threads: u32,
     pub aspects: Vec<Aspect>,
 }
 
-/// 観点1つ。`aspect` と `model` は features.db の列に入る値
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Aspect {
     pub aspect: String,
     pub model: String,
     pub kind: Kind,
-    /// vector はベクトルの長さ、pose は1人分の数の個数
     pub dim: usize,
-    /// 学習済みモデルを使わない観点では空。pose は「人物の検出、骨格」の順
     pub files: Vec<ModelFile>,
 }
 
@@ -31,19 +26,16 @@ pub enum Kind {
     Pose,
 }
 
-/// models/ に置くモデルのファイル。name、sha256、size は置く .onnx のもの
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct ModelFile {
     pub name: String,
     pub url: String,
     pub sha256: String,
     pub size: u64,
-    /// あれば url は zip を指し、member を取り出して置く
     #[serde(default)]
     pub archive: Option<Archive>,
 }
 
-/// ダウンロードする zip。sha256 と size は zip のもの
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Archive {
     pub member: String,

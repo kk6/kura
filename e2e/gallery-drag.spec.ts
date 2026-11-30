@@ -21,7 +21,6 @@ async function center(locator: import('@playwright/test').Locator) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-// 画像をつかんでサイドバーの target へ運び、離す。shot があれば離す前に撮る
 async function carry(
   page: Page,
   from: import('@playwright/test').Locator,
@@ -44,7 +43,6 @@ test('画像のない所からドラッグして囲んだ画像を選び、⌘ �
   await openGallery(page)
   await page.getByRole('combobox', { name: '並べ替え' }).selectOption({ label: 'ファイル名' })
 
-  // 一覧の左上の間隔から、先頭の2列の2段目にかかる所まで囲む
   const box = (await list(page).boundingBox())!
   const first = (await thumb(page, 1).boundingBox())!
   const start = { x: box.x + 2, y: box.y + 2 }
@@ -57,13 +55,11 @@ test('画像のない所からドラッグして囲んだ画像を選び、⌘ �
   await page.mouse.up()
   await expect(page.locator('.list__band')).toHaveCount(0)
 
-  // 囲んだ範囲にかかる画像を選び、離した後のクリックで選択を外さない
   const picked = await selectedNames(page)
   expect(picked.length).toBeGreaterThanOrEqual(3)
   expect(picked).toContain('ref_00001.jpg')
   await page.screenshot({ path: 'test-results/marquee-selected.png' })
 
-  // 修飾キーなしで囲み直すと、前の選択は外す
   await thumb(page, 20).click()
   expect(await selectedNames(page)).toEqual(['ref_00020.jpg'])
   await list(page).evaluate((el) => (el.scrollTop = 0))
@@ -82,7 +78,6 @@ test('画像のない所からドラッグして囲んだ画像を選び、⌘ �
   await page.mouse.up()
   expect(await selectedNames(page)).toEqual(picked)
 
-  // 動かさずに押して離すと、今までどおり選択を外す
   await page.mouse.click(start.x, start.y)
   expect(await selectedNames(page)).toEqual([])
   expect(errors).toEqual([])
@@ -113,7 +108,6 @@ test('選んだ画像をサイドバーのカテゴリと未分類へ落とす�
   await expect(status).toContainText('カテゴリを変更 3枚')
   await expect(detail.getByRole('combobox', { name: 'カテゴリ' })).toHaveValue('未分類')
 
-  // スマートフォルダとゴミ箱は落とし先にしない。落としても何も変えない
   const trash = sidebar(page).getByRole('button', { name: /^ゴミ箱/ })
   const trashed = await trash.textContent()
   await thumb(page, 2).dispatchEvent('dragstart', { dataTransfer: await page.evaluateHandle(() => new DataTransfer()) })

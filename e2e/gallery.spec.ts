@@ -19,7 +19,6 @@ test('設定でカテゴリの移動の確認を戻し、管理情報をエク�
   await page.keyboard.press('Escape')
   await expect(settings).toHaveCount(0)
 
-  // 確認しない設定は開き直しても残り、確認せずに移す
   await openGallery(page)
   await item('座り').dragTo(heading)
   await expect(moveDialog).toHaveCount(0)
@@ -49,7 +48,6 @@ test('検索・選択・拡大表示・タグ付け・ゴミ箱・設定をキ�
   const zoom = page.getByRole('region', { name: '拡大表示' })
   const search = page.getByRole('combobox', { name: '検索' })
 
-  // ⌘F で検索欄へ移る。入力中の矢印キーや Space は一覧の操作にしない
   await page.keyboard.press('Meta+f')
   await expect(search).toBeFocused()
   await page.keyboard.type('ref_0000 ')
@@ -58,7 +56,6 @@ test('検索・選択・拡大表示・タグ付け・ゴミ箱・設定をキ�
   await page.keyboard.press('Escape')
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
 
-  // ⇧⌘F はメニューの「似た画像を探す」のキー。検索欄へ移さず、メニューに届くよう既定の動作を止めない
   await page.evaluate(() =>
     window.addEventListener('keydown', (e) => {
       if (e.key.toLowerCase() === 'f') (window as unknown as { shiftF: boolean }).shiftF = e.defaultPrevented
@@ -68,7 +65,6 @@ test('検索・選択・拡大表示・タグ付け・ゴミ箱・設定をキ�
   expect(await page.evaluate(() => (window as unknown as { shiftF?: boolean }).shiftF)).toBe(false)
   await expect(search).not.toBeFocused()
 
-  // 矢印キーで選ぶ。何も選んでいなければ先頭から
   await page.keyboard.press('ArrowRight')
   await expect(detail.getByRole('heading')).toHaveText('ref_00001.jpg')
   await page.keyboard.press('ArrowRight')
@@ -80,11 +76,9 @@ test('検索・選択・拡大表示・タグ付け・ゴミ箱・設定をキ�
   await page.keyboard.press('ArrowUp')
   await expect(detail.getByRole('heading')).toHaveText('ref_00001.jpg')
 
-  // 下へ進み続けると、選んだ画像が見えるようにスクロールする
   for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown')
   await expect(page.locator('.list__thumb--selected')).toBeInViewport()
 
-  // Space で拡大表示を開いて閉じる
   await page.keyboard.press('ArrowRight')
   const name = await detail.getByRole('heading').textContent()
   await page.keyboard.press(' ')
@@ -92,7 +86,6 @@ test('検索・選択・拡大表示・タグ付け・ゴミ箱・設定をキ�
   await page.keyboard.press(' ')
   await expect(zoom).toHaveCount(0)
 
-  // T でタグの入力欄へ移る。t は入力欄に入れない
   await page.keyboard.press('t')
   const tagInput = detail.getByRole('combobox', { name: 'タグ' })
   await expect(tagInput).toBeFocused()
@@ -102,7 +95,6 @@ test('検索・選択・拡大表示・タグ付け・ゴミ箱・設定をキ�
   await expect(detail.getByRole('listitem').filter({ hasText: '手元' })).toBeVisible()
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
 
-  // ⌘A ですべて選び、⌘Delete でゴミ箱へ移す
   await page.keyboard.press('Meta+a')
   await expect(detail.getByRole('heading')).toHaveText('2000枚を選んでいます')
   await page.keyboard.press('Escape')
@@ -112,7 +104,6 @@ test('検索・選択・拡大表示・タグ付け・ゴミ箱・設定をキ�
   await expect(page.getByRole('contentinfo')).toContainText('完了：ゴミ箱へ移した 1枚')
   await expect(thumb(page, 1)).toHaveCount(0)
 
-  // ⌘, で設定を開く
   await page.keyboard.press('Meta+,')
   await expect(page.getByRole('region', { name: '設定' })).toBeVisible()
   expect(errors).toEqual([])
@@ -129,7 +120,6 @@ test('UIのリニューアルで足した、ライブラリのメニュー、一
   await page.getByRole('combobox', { name: '並べ替え' }).selectOption({ label: 'ファイル名' })
   const detail = page.getByRole('complementary', { name: '詳細' })
 
-  // 帯の見出しはサイドバーで選んだもの。枚数は今の一覧の枚数
   const toolbar = page.locator('.gallery__toolbar')
   await expect(toolbar.getByRole('heading')).toHaveText('すべての画像')
   await page
@@ -143,19 +133,16 @@ test('UIのリニューアルで足した、ライブラリのメニュー、一
     .getByRole('button', { name: /すべての画像/ })
     .click()
 
-  // 選んだ画像だけに印を出し、ステータスバーに選んでいる枚数を出す
   await thumb(page, 1).click()
   await thumb(page, 2).click({ modifiers: ['Meta'] })
   await expect(page.locator('.list__check')).toHaveCount(2)
   await expect(page.getByRole('contentinfo')).toContainText('2枚を選択')
 
-  // Finder で開く。画像は1枚のときだけ、ライブラリの場所はサイドバーの下から
   await thumb(page, 1).click()
   await detail.getByRole('button', { name: 'Finderで表示' }).click()
   await page.getByRole('button', { name: /ライブラリの場所/ }).click()
   await expect.poll(() => finder).toEqual(['finder: 1', 'finder: root'])
 
-  // × と ⌘I で閉じ、帯のボタンで開く。閉じている間に選び直しても開かない
   await detail.getByRole('button', { name: '詳細パネルを閉じる' }).click()
   await expect(detail).toHaveCount(0)
   await thumb(page, 2).click()
@@ -166,13 +153,10 @@ test('UIのリニューアルで足した、ライブラリのメニュー、一
   await expect(detail).toHaveCount(0)
   await page.keyboard.press('Meta+i')
   await expect(detail).toBeVisible()
-  // 開いた直後は、一覧が狭くなった幅に並べ直る前のことがある。並べ直しを待ってから撮る
   await expect.poll(() => columnCount(page)).toBe(4)
-  // パネルが開くと帯のボタンが動く。マウスが乗った見た目が残るかはタイミングで変わるので、見出しの上へ動かして揃える
   await detail.getByRole('heading').hover()
   await page.screenshot({ path: 'test-results/renewal.png' })
 
-  // ライブラリのメニューで別のライブラリを選ぶと、選択画面を通らずに開く。見つからなければ選択画面に出す
   const library = page.getByRole('combobox', { name: 'ライブラリ' })
   await expect(library.locator('option:checked')).toHaveText('Kura ライブラリ')
   await library.selectOption({ label: '参考資料' })
@@ -197,7 +181,6 @@ test('設定はサイドバーに種類を並べ、選んだ種類のページ�
   const sidebar = page.getByRole('navigation', { name: 'サイドバー' })
   const title = settings.getByRole('heading', { level: 2 })
 
-  // 開くと「一般」を出す。サイドバーはギャラリーの項目の代わりに種類を出す
   await page.keyboard.press('Meta+,')
   await expect(title).toHaveText('一般')
   await expect(kinds.getByRole('listitem')).toHaveText([
@@ -212,11 +195,9 @@ test('設定はサイドバーに種類を並べ、選んだ種類のページ�
   await expect(sidebar).toHaveCount(0)
   await expect(page.locator('.gallery__main')).toHaveAttribute('inert', '')
   await expect(settings.getByRole('switch', { name: 'サイドバーでカテゴリを移すときに確認する' })).toBeVisible()
-  // ページの間は、下の一覧に効くキーを受けない
   await page.keyboard.press('Meta+a')
   await expect(status).toContainText('1枚を選択')
 
-  // 種類ごとのページを撮る
   for (const [kind, file] of [
     ['一般', 'general'],
     ['タグ', 'tags-page'],
@@ -245,7 +226,6 @@ test('設定はサイドバーに種類を並べ、選んだ種類のページ�
   await expect(page.locator('.gallery__main')).not.toHaveAttribute('inert')
   await expect(status).toContainText('1枚を選択')
 
-  // 歯車は開いている間は押した状態で、もう一度押すと閉じる。開き直すと「一般」に戻る
   const gear = page.getByRole('button', { name: '設定' })
   await gear.click()
   await expect(gear).toHaveAttribute('aria-pressed', 'true')
@@ -254,7 +234,6 @@ test('設定はサイドバーに種類を並べ、選んだ種類のページ�
   await expect(settings).toHaveCount(0)
   await expect(gear).toHaveAttribute('aria-pressed', 'false')
 
-  // 「ギャラリーに戻る」で一覧に戻る
   await gear.click()
   await kinds.getByRole('button', { name: 'ギャラリーに戻る' }).click()
   await expect(settings).toHaveCount(0)

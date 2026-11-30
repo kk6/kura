@@ -1,7 +1,3 @@
-// e2e のスクリーンショット（test-results/*.png）を、変更の前に撮った基準と比べる。
-// リファクタリングで見た目が変わっていないことを確かめるのに使う。
-//   node scripts/compare-screenshots.mjs save   今の test-results/ を基準として test-results-baseline/ に写す
-//   node scripts/compare-screenshots.mjs        基準と1バイトでも違う画像、増えた画像、減った画像を出す
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 
 const [current, baseline] = ['test-results', 'test-results-baseline']

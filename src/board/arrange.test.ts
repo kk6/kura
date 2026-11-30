@@ -19,7 +19,6 @@ const g = (x: number, y: number, width: number, height: number, extra: Partial<G
 
 const box = (geometry: Geometry) => {
   const b = bounds([geometry])!
-  // 浮動小数の誤差を丸めて比べる
   const r = (n: number) => Math.round(n * 1e6) / 1e6
   return { left: r(b.left), top: r(b.top), right: r(b.right), bottom: r(b.bottom) }
 }
@@ -64,7 +63,6 @@ describe('arrange', () => {
   })
 
   it('元の範囲の幅に収まらない配置は、16 の隙間を空けて次の行へ送る', () => {
-    // 元の範囲の幅は 320。3枚目は 232〜332 になり溢れる
     const out = arrange(
       new Map([
         [1, g(0, 0, 100, 100)],
@@ -77,7 +75,6 @@ describe('arrange', () => {
   })
 
   it('元の範囲の幅より広い配置は、1行に1枚で置く', () => {
-    // 中央値の 100 にそろえると、1枚目は幅 400 になり、元の範囲の幅 300 を超える
     const out = arrange(
       new Map([
         [1, g(0, 0, 200, 50)],
@@ -96,7 +93,6 @@ describe('arrange', () => {
 
   it('回転した配置は、回した後の外枠で高さをそろえ、回転・反転・トリミング・グレースケールは変えない', () => {
     const crop = { x: 0.25, y: 0, width: 0.75, height: 1 }
-    // 切り抜いた 150×100 を90度回すと、外枠は高さ 150。もう1枚の高さ 100 と合わせた中央値は 125
     const rotated = g(0, 0, 200, 100, { rotation: 90, flipped: true, crop, grayscale: true })
     const out = arrange(
       new Map([

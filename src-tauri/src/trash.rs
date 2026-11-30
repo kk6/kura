@@ -10,7 +10,6 @@ use crate::category::{self, Failed, Moved};
 use crate::fileops::{self, OnConflict, PendingOp, Request};
 use crate::library::{self, err, Library, DUPLICATES_DIR, TRASH_DIR};
 
-/// 画像をゴミ箱へ移す操作と、ゴミ箱から戻す操作の、pending_ops の種類
 pub const TRASH_IMAGE: &str = "trash_image";
 pub const RESTORE_IMAGE: &str = "restore_image";
 
@@ -24,11 +23,9 @@ pub struct Done {
 pub struct Restored {
     pub moved: Vec<Moved>,
     pub failed: Vec<Failed>,
-    /// 元のカテゴリが削除されていたので、未分類へ戻した画像
     pub uncategorized: Vec<i64>,
 }
 
-/// ゴミ箱の中のファイル（ライブラリからの相対パス）。名前を画像の id にし、ゴミ箱の中で衝突しないようにする
 fn trash_path(id: i64, file_name: &str) -> PathBuf {
     Path::new(TRASH_DIR).join(match fileops::split_ext(file_name) {
         (_, "") => id.to_string(),
@@ -36,8 +33,6 @@ fn trash_path(id: i64, file_name: &str) -> PathBuf {
     })
 }
 
-/// ids の画像をゴミ箱へ移す（FR-511）。DB にはカテゴリとファイル名を残し、削除日時を入れる。
-/// 1枚ずつ移し、移せない画像はファイルも DB も元のまま failed に入れて、残りを続ける
 pub fn trash(lib: &mut Library, ids: &[i64]) -> Result<Done, String> {
     fs::create_dir_all(lib.root.join(TRASH_DIR))
         .map_err(|e| format!("ゴミ箱のフォルダを作れません（{e}）"))?;
@@ -67,7 +62,6 @@ pub fn trash(lib: &mut Library, ids: &[i64]) -> Result<Done, String> {
     Ok(out)
 }
 
-/// TRASH_IMAGE の DB の更新。カテゴリとファイル名は元に戻すときのために残す
 pub fn apply_trash(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -85,8 +79,6 @@ pub fn apply_trash(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     }
 }
 
-/// ゴミ箱の画像を元のカテゴリのフォルダへ戻す（FR-511）。同名があれば連番を付ける。
-/// 元のカテゴリが削除されていれば未分類へ戻し、uncategorized に入れる
 pub fn restore(lib: &mut Library, ids: &[i64]) -> Result<Restored, String> {
     let mut out = Restored::default();
     for &id in ids {
@@ -134,7 +126,6 @@ fn restore_one(lib: &mut Library, id: i64) -> Result<(String, bool), String> {
     ))
 }
 
-/// RESTORE_IMAGE の DB の更新。カテゴリとファイル名は画像の移動と同じく移動先のパスから決める
 pub fn apply_restore(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     category::apply_move(tx, op)?;
     tx.execute(
@@ -145,10 +136,6 @@ pub fn apply_restore(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     .map_err(err)
 }
 
-/// ゴミ箱を空にする（FR-511）。1枚ずつ実ファイルを消してから、DB の行（タグと元URLを含む）を消し、最後にサムネイルを消す。
-/// ファイルを先に消すのは、行が残っていれば、途中で止まってももう一度空にすると続きから消せるため。
-/// 消せないファイルの画像は行を残し、元に戻せるようにする。
-/// 差分検出で重複として登録しなかったファイル（FR-109、DB に行がない）もここで消す
 pub fn empty(lib: &mut Library) -> Result<Done, String> {
     let ids = {
         let mut stmt = lib
@@ -166,7 +153,6 @@ pub fn empty(lib: &mut Library) -> Result<Done, String> {
     let duplicates = lib.root.join(DUPLICATES_DIR);
     match fs::remove_dir_all(&duplicates) {
         Err(e) if e.kind() != ErrorKind::NotFound => {
-            // shortcut: 中身は残した画像と同じなので、消せなくても失うものはない。ログに残すだけにし、次に空にするときにもう一度消す
             log::error!("{} を消せません（{e}）", duplicates.display());
         }
         _ => {}
@@ -174,7 +160,6 @@ pub fn empty(lib: &mut Library) -> Result<Done, String> {
     Ok(done)
 }
 
-/// ゴミ箱の画像のうち ids だけを完全に削除する。消し方は empty と同じ。ゴミ箱にない画像は消さずに failed に入れる
 pub fn purge(lib: &mut Library, ids: &[i64]) -> Result<Done, String> {
     let mut out = Done::default();
     for &id in ids {
@@ -487,7 +472,6 @@ mod tests {
         let b = put(&lib, None, "b.jpg", "B");
         let thumbs = lib.root.join(".kura/thumbs");
         fs::create_dir_all(&thumbs).unwrap();
-        // put はハッシュに中身の文字を入れる
         for h in ["A", "B"] {
             fs::write(thumbs.join(format!("{h}.jpg")), "").unwrap();
         }
@@ -499,7 +483,6 @@ mod tests {
             ))
             .unwrap();
         trash(&mut lib, &[a]).unwrap();
-        // カテゴリの削除（FR-404）でゴミ箱に残した、管理外のファイルのフォルダ
         fs::create_dir(lib.root.join(".kura/trash/ポーズ")).unwrap();
         fs::write(lib.root.join(".kura/trash/ポーズ/memo.txt"), "").unwrap();
 
@@ -607,7 +590,6 @@ mod tests {
         let a = put(&lib, None, "a.jpg", "A");
         features::tests::seed(&mut lib, &["A"]);
         trash(&mut lib, &[a]).unwrap();
-        // 開いている接続を捨て、次に開くときに読めないようにする
         lib.with_features(|_| -> Result<(), String> { Err("閉じる".into()) })
             .unwrap_err();
         let file = features::path(&lib.root);

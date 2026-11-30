@@ -10,13 +10,11 @@ from pair_similarity import report as pair_report
 
 
 def unit(deg: float) -> bytes:
-    """768次元のうち先頭2つだけを使う、長さ1のベクトル。角度で向きを決める。"""
     r = math.radians(deg)
     return array("f", [math.cos(r), math.sin(r)] + [0.0] * 766).tobytes()
 
 
 def library(tmp_path: Path, images: list[tuple[str, str, float | None]]) -> Path:
-    """(ファイル名, 状態, 角度) の画像を入れた kura.db と features.db を作る。状態は "" か "trash" か "missing"。"""
     kura = tmp_path / ".kura"
     kura.mkdir()
     db = sqlite3.connect(kura / "kura.db")
@@ -72,7 +70,6 @@ def test_pair_similarity_splits_images_with_the_same_name(tmp_path: Path) -> Non
 
 
 def test_group_sizes_chain_pairs_and_shrink_as_threshold_rises(tmp_path: Path) -> None:
-    # 1–2、2–3 は10°差（0.985）、1–3 は20°差（0.940）。4–5 は5°差（0.996）
     lib = library(
         tmp_path,
         [
@@ -88,12 +85,10 @@ def test_group_sizes_chain_pairs_and_shrink_as_threshold_rises(tmp_path: Path) -
     )
     out = group_report(lib, [0.99, 0.98, 0.93], [1, 3, 7])
     assert out.startswith("比べる画像 6 枚")
-    # しきい値は小さい順に出す
     low, mid, high = out.split("\n\n")[1:]
     assert "しきい値 0.93：4 組の2枚、組 2 個、組に入った画像 5 枚" in low
     assert "大きい組の枚数（上位10）：[3, 2]" in low
     assert "#3：3 枚の組（組の先頭 #1）" in low
-    # 0.98 では 1–3 がつながらないが、2 を通して1つの組のまま
     assert "しきい値 0.98：3 組の2枚、組 2 個" in mid
     assert "#3：3 枚の組（組の先頭 #1）" in mid
     assert "しきい値 0.99：1 組の2枚、組 1 個、組に入った画像 2 枚" in high

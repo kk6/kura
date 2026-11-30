@@ -1,49 +1,40 @@
 name: Release
 
-# v0.1.0 のようなタグを push すると、.app を zip にして GitHub Release に添付する
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write # Release を作り、zip を添付する
+  contents: write
 
 jobs:
   release:
-    # Apple シリコンのランナー。zip の名前の CPU は uname -m から取る
     runs-on: macos-latest
     env:
       # ランナーの Homebrew の新しい Python（3.15）には onnxruntime のホイールがない。
-      # ml/.python-version で固定しないのは、利用者のグローバルの gitignore が除外するため
       UV_PYTHON: '3.14'
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false # Release は gh が GH_TOKEN で作る
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      # 書き込み権限を持つジョブなので、外部のアクション（rust-toolchain、rust-cache）を使わず、ランナーにある rustup を使う
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: npm ci
-      # tauri build の beforeBuildCommand（npm run worker:build）がワーカーを PyInstaller でビルドする。
-      # 外部のアクション（setup-uv）を使わずに入れる
       - run: brew install uv
 
-      # ビルドの前に止める。CHANGELOG の項がないまま Release を作らない
       - name: タグとバージョン、CHANGELOG を確かめる
         id: meta
         run: |
           version="${GITHUB_REF_NAME#v}"
-          # 3つのファイルとロックファイルのバージョンがそろっているか
           node scripts/check-docs.mjs
           actual="$(node -p "require('./package.json').version")"
           if [ "$actual" != "$version" ]; then
             echo "::error::タグは $GITHUB_REF_NAME、package.json などのバージョンは $actual。npm run version:set -- $version でそろえる"
             exit 1
           fi
-          # 「## [版]」の見出しの次の行から、次の「## 」の手前まで。末尾のリンクの定義は除く
           awk -v h="## [$version]" 'index($0, "## ") == 1 { p = index($0, h) == 1; next } p && !/^\[[^]]+\]: /' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
             echo "::error::CHANGELOG.md に ## [$version] の項がない"
