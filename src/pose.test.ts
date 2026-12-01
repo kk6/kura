@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { poseBox, skeleton } from './pose'
 
-// 17点すべてを score で見えているとし、関節 j を (j, j * 2) に置いた人物。hidden の関節は score 0.1
 const person = (hidden: number[] = []) =>
   Array.from({ length: 17 }, (_, j) => [j / 100, (j * 2) / 100, hidden.includes(j) ? 0.1 : 0.9]).flat()
 
@@ -17,7 +16,6 @@ describe('skeleton', () => {
     const { lines, joints } = skeleton([person()])
     expect(joints).toHaveLength(17)
     expect(lines).toHaveLength(19)
-    // 左の足首（15）と左の膝（13）を結ぶ
     expect(lines).toContainEqual([
       { x: 0.15, y: 0.3 },
       { x: 0.13, y: 0.26 },
@@ -25,7 +23,6 @@ describe('skeleton', () => {
   })
 
   it('スコアが0.3未満の関節は点を置かず、その関節につながる線も引かない', () => {
-    // 左の膝（13）が見えていない：左の足首と膝、膝と腰の2本が消える
     const { lines, joints } = skeleton([person([13])])
     expect(joints).toHaveLength(16)
     expect(lines).toHaveLength(17)

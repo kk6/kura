@@ -11,34 +11,28 @@ use sha2::{Digest, Sha256};
 
 use crate::manifest::{Aspect, Manifest, ModelFile};
 
-/// すべての観点のモデルのファイル。学習済みモデルを使わない観点の分はない
 pub fn files(manifest: &Manifest) -> Vec<&ModelFile> {
     manifest.aspects.iter().flat_map(|a| &a.files).collect()
 }
 
-/// ON にする前の確認で見せる大きさ（バイト）
 pub fn size(manifest: &Manifest) -> u64 {
     files(manifest).into_iter().map(download_size).sum()
 }
 
-/// ダウンロードする大きさ。zip から取り出すファイルは zip の大きさ
 fn download_size(file: &ModelFile) -> u64 {
     file.archive.as_ref().map_or(file.size, |a| a.size)
 }
 
-/// その観点のモデルのファイルがすべて dir にある。SHA-256 は計算しない（置くときに確かめている）
 pub fn available(dir: &Path, aspect: &Aspect) -> bool {
     aspect.files.iter().all(|f| dir.join(&f.name).is_file())
 }
 
-/// モデルのファイルが欠けている観点（model.json の並び）と、欠けたファイルのダウンロードの大きさの合計
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Missing {
     pub aspects: Vec<String>,
     pub size: u64,
 }
 
-/// 通信せずに、dir に欠けているモデルを調べる
 pub fn missing(manifest: &Manifest, dir: &Path) -> Missing {
     let gone: Vec<&Aspect> = manifest
         .aspects
@@ -56,18 +50,14 @@ pub fn missing(manifest: &Manifest, dir: &Path) -> Missing {
     }
 }
 
-/// 2つの画面の操作が同じ .part に同時に書かないよう、ダウンロードを1つずつにする
 static FETCHING: Mutex<()> = Mutex::new(());
 
-/// dir の下に files をそろえる。SHA-256 が合うファイルはそのまま使い、通信しない（NFR-09）。
-/// 足りないか中身の違うファイルだけをダウンロードする。progress(済んだバイト数, 全体のバイト数)
 pub fn prepare(
     dir: &Path,
     files: &[&ModelFile],
     mut progress: impl FnMut(u64, u64),
 ) -> Result<(), String> {
     let _fetching = FETCHING.lock().unwrap_or_else(PoisonError::into_inner);
-    // 置いてあるモデルを合計に入れない。ポーズのモデルだけを取るときに「372 MB / 441 MB」から始めないため
     let todo: Vec<&ModelFile> = files
         .iter()
         .copied()
@@ -83,10 +73,6 @@ pub fn prepare(
     Ok(())
 }
 
-/// url を dir/<名前>.part に書き、SHA-256 が合えば dir/<名前> に置き換える。
-/// archive があれば、url の zip を dir/<名前>.zip.part に書いて確かめ、member を <名前>.part に取り出す。
-/// 失敗しても成功しても .zip.part と .part を残さない。
-/// 置き換えるまで前のファイルに触らないので、途中で切れても前のファイルは残る
 pub fn fetch(
     url: &str,
     dir: &Path,
@@ -126,10 +112,8 @@ fn verify(path: &Path, sha256: &str, url: &str) -> Result<(), String> {
     Err("ダウンロードしたモデルの中身が正しくありません".into())
 }
 
-// zip のクレートを足さないため、macOS に入っている unzip を使う（curl と同じ理由）
 const UNZIP: &str = "/usr/bin/unzip";
 
-/// zip の member を part に書き出す
 fn extract(zip: &Path, member: &str, part: &Path) -> Result<(), String> {
     let out = fs::File::create(part).map_err(|e| format!("モデルを置けません（{e}）"))?;
     let r = Command::new(UNZIP)
@@ -156,7 +140,6 @@ fn extract(zip: &Path, member: &str, part: &Path) -> Result<(), String> {
     ))
 }
 
-// HTTP のクレートを足さないため、macOS に入っている curl を使う
 const CURL: &str = "/usr/bin/curl";
 
 // 止まった通信でエラーと「再試行」を出すため。30秒つながらないか、毎秒1KB未満が60秒続いたら失敗にする。
@@ -170,7 +153,6 @@ const STALL: [&str; 6] = [
     "60",
 ];
 
-/// url を part に書く curl のコマンド
 fn curl(url: &str, part: &Path) -> Command {
     let mut c = Command::new(CURL);
     c.args(["-f", "-L", "-sS"])
@@ -181,9 +163,7 @@ fn curl(url: &str, part: &Path) -> Command {
     c
 }
 
-/// curl で url を part に書く。動いている間、part の大きさを progress に渡す
 fn download(url: &str, part: &Path, mut progress: impl FnMut(u64)) -> Result<(), String> {
-    // 通信したことを後から確かめられるよう、通信の前に必ず残す（NFR-08）
     log::info!("モデルをダウンロードします：{url}");
     let mut child = curl(url, part)
         .stdin(Stdio::null())
@@ -211,7 +191,6 @@ fn download(url: &str, part: &Path, mut progress: impl FnMut(u64)) -> Result<(),
     Err(format!("モデルをダウンロードできません（{stderr}）"))
 }
 
-/// path があり、中身の SHA-256 が sha256 と同じ
 fn matches(path: &Path, sha256: &str) -> bool {
     let Ok(mut f) = fs::File::open(path) else {
         return false;
@@ -255,7 +234,6 @@ mod tests {
 
     const MEMBER: &str = "20230928/onnx/end2end.onnx";
 
-    /// 配布元に見立てたフォルダに、MEMBER に body を入れた zip を置く。返り値は file:// の URL と zip の中身
     fn serve_zip(dir: &Path, body: &[u8]) -> (String, Vec<u8>) {
         let src = dir.join("src");
         let inner = src.join(MEMBER);
@@ -275,7 +253,6 @@ mod tests {
         (format!("file://{}", zip.display()), fs::read(&zip).unwrap())
     }
 
-    /// zip から取り出すファイル。body は取り出した中身、zip は配る zip
     fn zipped(name: &str, url: &str, body: &[u8], zip: &[u8]) -> ModelFile {
         ModelFile {
             archive: Some(crate::manifest::Archive {
@@ -287,7 +264,6 @@ mod tests {
         }
     }
 
-    /// dir に name のほか何も残っていない（.zip.part も .part もない）
     fn only(dir: &Path, names: &[&str]) {
         let mut left: Vec<String> = fs::read_dir(dir)
             .unwrap()
@@ -319,7 +295,6 @@ mod tests {
         let (url, zip) = serve_zip(tmp.path(), BODY);
         let dir = tmp.path().join("models");
         fs::create_dir_all(&dir).unwrap();
-        // 3a から更新した利用者。内容のモデルはそろっていて、ポーズのモデルだけがない
         fs::write(dir.join("vision.onnx"), b"vision").unwrap();
         let vision = model("vision.onnx", "file:///none", b"vision");
         let det = zipped("det.onnx", &url, BODY, &zip);
@@ -340,7 +315,6 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let (url, zip) = serve_zip(tmp.path(), BODY);
         let wrong = [
-            // zip の SHA-256 が違う
             ModelFile {
                 archive: Some(crate::manifest::Archive {
                     member: MEMBER.into(),
@@ -349,7 +323,6 @@ mod tests {
                 }),
                 ..model("det.onnx", &url, BODY)
             },
-            // member がない
             ModelFile {
                 archive: Some(crate::manifest::Archive {
                     member: "none/end2end.onnx".into(),
@@ -358,7 +331,6 @@ mod tests {
                 }),
                 ..model("det.onnx", &url, BODY)
             },
-            // 取り出した中身の SHA-256 が違う
             zipped("det.onnx", &url, b"another model", &zip),
         ];
         for (i, file) in wrong.iter().enumerate() {
@@ -425,7 +397,6 @@ mod tests {
         assert_eq!(missing(&manifest, dir).aspects, ["content"]);
     }
 
-    /// 配布元に見立てたフォルダに body を置き、その file:// の URL を返す
     fn serve(dir: &Path, body: &[u8]) -> String {
         let src = dir.join("served.onnx");
         fs::write(&src, body).unwrap();
@@ -483,7 +454,6 @@ mod tests {
         let url = serve(tmp.path(), BODY);
         let dir = tmp.path().join("models");
         fs::create_dir_all(&dir).unwrap();
-        // 前の版のモデルや、手で置いた別のファイル
         fs::write(dir.join("vision.onnx"), b"old").unwrap();
         let file = model("vision.onnx", &url, BODY);
 
@@ -501,7 +471,6 @@ mod tests {
         assert!(pair("--connect-timeout", "30"));
         assert!(pair("--speed-limit", "1024"));
         assert!(pair("--speed-time", "60"));
-        // 遅い回線でも進んでいる間は止めない
         assert!(!args.iter().any(|a| a == "--max-time"));
     }
 
@@ -512,7 +481,6 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("vision.onnx"), BODY).unwrap();
         fs::write(dir.join("det.onnx"), b"det").unwrap();
-        // curl を起動すれば開けずに失敗する URL。unzip を起動しても、zip がないので失敗する
         let missing = format!("file://{}", tmp.path().join("none.onnx").display());
         let file = model("vision.onnx", &missing, BODY);
         let det = zipped("det.onnx", &missing, b"det", b"zip");

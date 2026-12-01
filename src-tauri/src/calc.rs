@@ -1,5 +1,3 @@
-//! 未計算の画像の特徴量を、1本のスレッドで順に計算して features.db に保存する（FR-604）。
-//! ライブラリの切り替え・ON/OFF・失敗の扱いは docs/tasks/phase3-design.md の3章のとおり
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -12,43 +10,29 @@ use crate::library::{self, err, Access, Library, DRIVE_UNREADABLE, NOT_OPEN};
 use crate::manifest::Aspect;
 use crate::worker;
 
-/// ワーカーを起動できない、落ちた、返事がない、決まりと違う行
 const STOPPED: &str = "特徴量の計算が止まりました。設定の「再計算」でもう一度試せます";
-/// features.db や kura.db のエラー
 const UNSAVED: &str = "特徴量を保存できません。設定の「再計算」でもう一度試せます";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Status {
-    /// 計算のスレッドが、未計算の画像を処理している
     pub running: bool,
-    /// 対象の画像（ゴミ箱と「見つからない」を除く）のうち、計算済みの枚数
     pub done: usize,
-    /// 対象の画像の枚数
     pub total: usize,
-    /// 対象の未計算の画像のうち、この起動の中で計算できなかった枚数
     pub failed: usize,
-    /// 計算が止まった理由。次のきっかけで計算を始めるときに消える
     pub error: Option<String>,
 }
 
-/// 計算の1回分が外に頼るもの。テストでは偽物を渡す
 pub struct Env {
-    /// 類似画像検索が ON で、model.json を読めた。モデルのファイルは見ない
     pub enabled: Box<dyn Fn() -> bool + Send + Sync>,
-    /// model.json のすべての観点（sweep が古い行を見分けるのに使う）
     pub aspects: Vec<Aspect>,
-    /// その観点のモデルのファイルがそろっている
     pub available: Box<dyn Fn(&Aspect) -> bool + Send + Sync>,
-    /// 使える観点だけを読み込んだワーカーを起動する
     pub start: Start,
     pub notify: Box<dyn Fn(&Status) + Send + Sync>,
 }
 
-/// 使える観点だけを読み込んだワーカーを起動する
 pub type Start = Box<dyn Fn(&[Aspect]) -> Result<Box<dyn Compute>, String> + Send + Sync>;
 
 pub trait Compute: Send {
-    /// aspects は start に渡した観点の部分集合。返り値は aspects と同じ順・同じ数
     fn compute(
         &mut self,
         thumb: &Path,
@@ -66,31 +50,22 @@ impl Compute for worker::Worker {
     }
 }
 
-/// 計画の前に止められた回。エラーではないので、状態に出さずに抜ける
 const PAUSED: &str = "計画の前に止められました";
 
-/// 計算のスレッドへの合図と、画面に見せる状態。Tauri の State に入れる
 #[derive(Clone)]
 pub struct Calc(Arc<Inner>);
 
 struct Inner {
-    /// ライブラリを閉じる・切り替える、OFF にするたびに1つ増やす
     generation: AtomicU64,
-    /// 起こす合図。計算中に立ったら、今の回が終わった後にもう1回まわす
     wake: (Mutex<bool>, Condvar),
     status: Mutex<Status>,
-    /// この起動の中で計算できなかった画像。（ライブラリのルート、ハッシュ）の組
     failed: Mutex<HashSet<(PathBuf, String)>>,
     env: Env,
 }
 
-/// 計算の結果を書く直前に、同じロックの中で確かめたこと
 enum Check {
-    /// ライブラリが閉じられた・切り替えられた、または止められた
     Stale,
-    /// 画像の行がもうない（完全削除、「一覧から外す」）
     Gone,
-    /// まだ有効。Ok の結果なら書いた
     Valid,
 }
 
@@ -99,7 +74,6 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Calc {
-    /// スレッドを作らない。テストはこれで作って pass を直接呼ぶ
     pub fn new(env: Env) -> Calc {
         Calc(Arc::new(Inner {
             generation: AtomicU64::new(0),
@@ -110,7 +84,6 @@ impl Calc {
         }))
     }
 
-    /// new して、合図を待って pass を呼ぶスレッドを1本作る。アプリの起動時に1回だけ呼ぶ
     pub fn spawn(env: Env, lib: Arc<Mutex<Option<Library>>>) -> Calc {
         let calc = Calc::new(env);
         let c = calc.clone();
@@ -132,7 +105,6 @@ impl Calc {
         self.0.generation.load(Ordering::SeqCst)
     }
 
-    /// 状態を変えて知らせる。知らせる間は状態のロックを持たない
     fn update(&self, f: impl FnOnce(&mut Status)) {
         let s = {
             let mut s = lock(&self.0.status);
@@ -142,14 +114,12 @@ impl Calc {
         (self.0.env.notify)(&s);
     }
 
-    /// 止まった理由を状態に入れる。元の文はログにだけ残す
     fn fail(&self, shown: &str, e: &str) {
         log::error!("特徴量の計算を止めます：{e}");
         let shown = shown.to_string();
         self.update(|s| s.error = Some(shown));
     }
 
-    /// ライブラリのエラーを、画面に出す文にする
     fn fail_library(&self, e: &str) {
         self.fail(
             if e == DRIVE_UNREADABLE {
@@ -161,7 +131,6 @@ impl Calc {
         );
     }
 
-    /// 計算の1回分
     pub fn pass(&self, lib: &impl Access) {
         let gen = self.generation();
         lock(&self.0.status).error = None;
@@ -170,7 +139,6 @@ impl Calc {
             return;
         }
         let all = &self.0.env.aspects;
-        // モデルのファイルが欠けた観点だけを止め、ほかの観点は計算する（5.6 の「ポーズ（3b）」）
         let usable: Vec<Aspect> = all
             .iter()
             .filter(|a| (self.0.env.available)(a))
@@ -182,7 +150,6 @@ impl Calc {
         }
         let planning = std::time::Instant::now();
         let plan = lib.with(|l| {
-            // ロックを待つ間に止められていれば、入れ替わったライブラリで sweep しない（pause）
             if self.generation() != gen {
                 return Err(PAUSED.into());
             }
@@ -208,7 +175,6 @@ impl Calc {
             Err(e) if e == PAUSED => return,
             Err(e) => return self.fail_library(&e),
         };
-        // 画像ごとに、usable のうち行がない観点
         let missing = |h: &String| -> Vec<Aspect> {
             usable
                 .iter()
@@ -228,14 +194,12 @@ impl Calc {
         self.update(|s| {
             *s = Status {
                 running: false,
-                // usable の観点がすべてそろった対象の画像
                 done: targets.len() - pending.len() - failed.len(),
                 total: targets.len(),
                 failed: failed.len(),
                 error: None,
             }
         });
-        // 計画はロックの中で2万件の sweep と computed を流すので、待たせている時間をログで追えるようにする
         log::info!(
             "特徴量の計算の計画：対象 {}枚、未計算 {}枚、失敗 {}枚（{}ms）",
             targets.len(),
@@ -316,9 +280,6 @@ impl Calc {
         self.update(|s| s.running = false);
     }
 
-    /// ライブラリの外の画像1枚の特徴量を計算する（FR-608）。使える観点と、その並びの値を返す。保存はしない。
-    // 計算のスレッドのワーカーは回の中だけで生きるので、順番待ちにすると今の回が終わるまで待たせる。
-    // そのため別のワーカーをその場で起動して1枚だけ頼み、すぐ止める
     pub fn compute_once(&self, thumb: &Path) -> Result<(Vec<Aspect>, Vec<worker::Value>), String> {
         if !(self.0.env.enabled)() {
             return Err("類似画像検索が OFF です".into());
@@ -346,28 +307,22 @@ impl Calc {
         self.update(|s| s.failed += 1);
     }
 
-    /// 未計算の画像があるかもしれない。何度呼んでもよい
     pub fn wake(&self) {
         let (flag, cv) = &self.0.wake;
         *lock(flag) = true;
         cv.notify_one();
     }
 
-    /// 今の回を止める（generation を増やして wake する）
     pub fn halt(&self) {
         self.0.generation.fetch_add(1, Ordering::SeqCst);
         self.wake();
     }
 
-    /// 今の回を止め、たまっている合図も消す。次の wake まで計算しない。管理情報を戻す間に使う（FR-107）。
-    /// halt は止めた後にすぐ次の回を計画するので、戻した管理情報にまだない画像（書き出した後に取り込み、
-    /// 差分検出が登録し直す前の画像）の特徴量を sweep が消してしまう
     pub fn pause(&self) {
         self.0.generation.fetch_add(1, Ordering::SeqCst);
         *lock(&self.0.wake.0) = false;
     }
 
-    /// failed と error を消して wake する（「再計算」）
     pub fn retry(&self) {
         lock(&self.0.failed).clear();
         lock(&self.0.status).error = None;
@@ -389,7 +344,6 @@ fn hashes(l: &Library, sql: &str) -> Result<Vec<String>, String> {
     rows
 }
 
-/// UNIX 時間のミリ秒
 fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -409,7 +363,6 @@ mod tests {
     use crate::features::tests::{aspect, pose_aspect};
     use worker::{Failure, Pose, PoseStatus, Value};
 
-    /// 内容と構図のベクトルを返す。ポーズは偽のワーカーがいつも「人物なし」にする
     type Behave = Box<dyn FnMut(&str) -> Result<Vec<Vec<f32>>, Failure> + Send>;
 
     fn aspects() -> Vec<Aspect> {
@@ -428,7 +381,6 @@ mod tests {
         Ok(vec![vec![1.0, 0.0], vec![0.0, 1.0, 0.0]])
     }
 
-    /// 偽のワーカー。サムネイルの名前からハッシュを取り、behave に結果を決めさせる
     struct Fake {
         behave: Arc<Mutex<Behave>>,
         seen: Arc<Mutex<Vec<String>>>,
@@ -469,15 +421,12 @@ mod tests {
         enabled: Arc<AtomicBool>,
         start_fails: Arc<AtomicBool>,
         starts: Arc<AtomicUsize>,
-        /// start に渡された観点の名前
         started: Arc<Mutex<Vec<Vec<String>>>>,
-        /// モデルのファイルがない観点の名前
         unavailable: Arc<Mutex<HashSet<String>>>,
         behave: Arc<Mutex<Behave>>,
         seen: Arc<Mutex<Vec<String>>>,
         asked: Arc<Mutex<Vec<Vec<String>>>>,
         drops: Arc<AtomicUsize>,
-        /// behave の中から halt を呼ぶための Calc の写し
         me: Arc<OnceLock<Calc>>,
     }
 
@@ -570,7 +519,6 @@ mod tests {
             lock(&self.seen).clone()
         }
 
-        /// 取り込み日 imported_at の画像を足す。ハッシュはファイル名にも使う
         fn add(&self, hash: &str, imported_at: i64) {
             add(&self.lib, hash, imported_at);
         }
@@ -637,7 +585,6 @@ mod tests {
         r.pass();
 
         assert_eq!(r.seen(), strings(["C", "B", "A"]));
-        // 2枚目を計算するときには1枚目が保存されている
         assert_eq!(*lock(&saved), vec![0, 1, 2]);
         assert_eq!(r.computed(), set(["A", "B", "C"]));
         assert_eq!(
@@ -791,7 +738,6 @@ mod tests {
         assert_eq!(r.computed(), set(["A"]));
     }
 
-    /// 計画がライブラリを使う直前に pause を呼ぶ。管理情報を戻す間、計画がロックを待っていた場合にあたる
     struct PausedOnPlan<'a> {
         lib: &'a Mutex<Option<Library>>,
         calc: &'a Calc,
@@ -838,7 +784,6 @@ mod tests {
         let me = r.me.clone();
         r.behave(move |h| {
             if h == "A" {
-                // 計算の途中に合図が届き、その後に止められる
                 me.get().unwrap().wake();
                 me.get().unwrap().pause();
             }
@@ -1057,7 +1002,6 @@ mod tests {
     fn ドライブを読めないときはその文のままエラーにする() {
         let r = rig();
         r.add("A", 1);
-        // ライブラリはまだ features.db を開いていないので、開くときに権限で失敗する
         drop(crate::features::Store::open(r.dir.path(), false).unwrap());
         let file = crate::features::path(r.dir.path());
         use std::os::unix::fs::PermissionsExt;
@@ -1084,7 +1028,6 @@ mod tests {
         r.behave(move |h| {
             let s = me.get().unwrap().status();
             let done = computed(&lib).len();
-            // C の前は0枚、B の前は C だけ済み、A の前は B が失敗している
             let failed = usize::from(h == "A");
             assert_eq!(
                 (s.done, s.failed, s.total, s.running),
@@ -1183,7 +1126,6 @@ mod tests {
             .with(|l| l.with_features(|s| s.embedding_times()))
             .unwrap();
         assert_eq!(before.len(), 2);
-        // 書き直されたら computed_at が変わるよう、時刻を進める
         thread::sleep(Duration::from_millis(5));
 
         r.unavailable(&[]);
@@ -1221,7 +1163,6 @@ mod tests {
         assert_eq!(*lock(&r.started), [strs(&["content", "composition"])]);
         assert_eq!(r.asked(), vec![strs(&["content", "composition"]); 2]);
         let s = r.calc.status();
-        // done は使える観点のそろった画像の数
         assert_eq!((s.done, s.total, s.failed), (2, 2, 0));
         assert!(r.computed().is_empty());
     }

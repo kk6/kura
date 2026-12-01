@@ -8,13 +8,11 @@ use unicode_normalization::UnicodeNormalization;
 use crate::fileops::{self, OnConflict, PendingOp, Request};
 use crate::library::{err, Library, TRASH_DIR, UNCATEGORIZED_DIR, UNSUPPORTED_DIR};
 
-/// 画像をカテゴリのフォルダへ移す操作の、pending_ops の種類
 pub const MOVE_IMAGE: &str = "move_image";
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Moved {
     pub id: i64,
-    /// 移した後のファイル名。移動先に同名があれば連番が付く
     pub file_name: String,
 }
 
@@ -30,8 +28,6 @@ pub struct Assigned {
     pub failed: Vec<Failed>,
 }
 
-/// ids の画像のカテゴリを category（None は未分類）にし、ファイルをそのフォルダへ移す（FR-402、FR-407）。
-/// 1枚ずつ移し、移せない画像はファイルも DB も元のまま failed に入れて、残りを続ける
 pub fn assign(lib: &mut Library, ids: &[i64], category: Option<i64>) -> Result<Assigned, String> {
     let dst_dir = dir(lib, category)?;
     let mut out = Assigned::default();
@@ -56,8 +52,6 @@ fn move_image(lib: &mut Library, id: i64, dst_dir: &Path) -> Result<String, Stri
     )
 }
 
-/// 画像のファイル名を変える（FR-410）。拡張子は元のまま残し、stem は拡張子より前の部分。
-/// 同じフォルダに同名があればエラーにする。返り値は変えた後のファイル名
 pub fn rename_image(lib: &mut Library, id: i64, stem: &str) -> Result<String, String> {
     check_name("ファイル名", stem)?;
     let (dir, file_name) = locate(lib, id)?;
@@ -68,7 +62,6 @@ pub fn rename_image(lib: &mut Library, id: i64, stem: &str) -> Result<String, St
     transfer_image(lib, id, &dir.join(file_name), &dir, &name, OnConflict::Fail)
 }
 
-/// ゴミ箱にない画像の、フォルダ（ライブラリからの相対パス）とファイル名
 pub(crate) fn locate(lib: &Library, id: i64) -> Result<(PathBuf, String), String> {
     let (file_name, category): (String, Option<i64>) = lib
         .conn
@@ -107,8 +100,6 @@ fn transfer_image(
     Ok(dst.file_name().unwrap().to_string_lossy().into_owned())
 }
 
-/// MOVE_IMAGE の DB の更新。カテゴリとファイル名を移動先のパスから決める。
-/// 起動時の後始末でも同じ関数を使うので、予定に残したパスだけを手がかりにする
 pub fn apply_move(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     let (Some(parent), Some(name)) = (op.dst.parent(), op.dst.file_name().and_then(|n| n.to_str()))
     else {
@@ -126,7 +117,6 @@ pub fn apply_move(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     }
 }
 
-/// dir の逆。フォルダ（ライブラリからの相対パス）に当たるカテゴリ
 pub(crate) fn by_dir(conn: &Connection, path: &Path) -> Result<Option<i64>, String> {
     if path == Path::new(UNCATEGORIZED_DIR) {
         return Ok(None);
@@ -148,7 +138,6 @@ pub(crate) fn by_dir(conn: &Connection, path: &Path) -> Result<Option<i64>, Stri
     Ok(id)
 }
 
-/// カテゴリのフォルダ（ライブラリからの相対パス）。None は未分類
 pub fn dir(lib: &Library, id: Option<i64>) -> Result<PathBuf, String> {
     let Some(id) = id else {
         return Ok(PathBuf::from(UNCATEGORIZED_DIR));
@@ -176,7 +165,6 @@ pub fn dir(lib: &Library, id: Option<i64>) -> Result<PathBuf, String> {
     Ok(names)
 }
 
-/// カテゴリ名とファイル名に共通の検査。what は「カテゴリ名」などの呼び名
 fn check_name(what: &str, name: &str) -> Result<(), String> {
     if name.is_empty() {
         return Err(format!("{what}を入力してください"));
@@ -184,7 +172,6 @@ fn check_name(what: &str, name: &str) -> Result<(), String> {
     if name.contains(['/', ':']) {
         return Err(format!("{what}に / と : は使えません"));
     }
-    // .kura もここで弾かれる。. で始まる画像は Finder でも差分検出（FR-104）でも見えなくなる
     if name.starts_with('.') {
         return Err(format!("{what}を . で始めることはできません"));
     }
@@ -199,7 +186,6 @@ pub(crate) fn validate(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// parent の下（None はルート直下）にカテゴリを作り、フォルダも作る。返り値は新しいカテゴリの id
 pub fn create(lib: &mut Library, parent: Option<i64>, name: &str) -> Result<i64, String> {
     let name: String = name.nfc().collect();
     validate(&name)?;
@@ -210,8 +196,6 @@ pub fn create(lib: &mut Library, parent: Option<i64>, name: &str) -> Result<i64,
     fileops::free_name(&parent_dir, &name, None, OnConflict::Fail)?;
     let path = parent_dir.join(&name);
 
-    // 行を足してからフォルダを作り、最後にコミットする。フォルダを作れなければ行は取り消される。
-    // コミット前に止まるとフォルダだけが残るが、差分検出（FR-104）が新しいフォルダとして登録する
     let tx = lib.conn.transaction().map_err(err)?;
     tx.execute(
         "INSERT INTO categories(name, parent_id) VALUES (?1, ?2)",
@@ -228,10 +212,8 @@ pub fn create(lib: &mut Library, parent: Option<i64>, name: &str) -> Result<i64,
     Ok(id)
 }
 
-/// カテゴリのフォルダの名前を変える・移す操作の、pending_ops の種類
 pub const MOVE_CATEGORY: &str = "move_category";
 
-/// サイドバーでカテゴリを閉じる・開く（FR-503）。ファイルは動かさない
 pub fn set_collapsed(lib: &Library, ids: &[i64], collapsed: bool) -> Result<(), String> {
     let mut stmt = lib
         .conn
@@ -244,12 +226,10 @@ pub fn set_collapsed(lib: &Library, ids: &[i64], collapsed: bool) -> Result<(), 
     Ok(())
 }
 
-/// カテゴリの読み仮名を変える（FR-418）。DB だけを変え、フォルダは動かさない
 pub fn set_reading(lib: &Library, id: i64, reading: &str) -> Result<String, String> {
     crate::tag::save_reading(&lib.conn, "categories", "カテゴリ", id, reading)
 }
 
-/// カテゴリ名を変え、フォルダ名も変える（FR-403）。同じ場所に同名があればエラーにする
 pub fn rename(lib: &mut Library, id: i64, name: &str) -> Result<(), String> {
     let name: String = name.nfc().collect();
     validate(&name)?;
@@ -258,14 +238,12 @@ pub fn rename(lib: &mut Library, id: i64, name: &str) -> Result<(), String> {
     transfer_category(lib, id, &src, &parent, &name)
 }
 
-/// カテゴリを parent の下（None はルート直下）へ移し、フォルダも移す（FR-412）
 pub fn move_to(lib: &mut Library, id: i64, parent: Option<i64>) -> Result<(), String> {
     let src = dir(lib, Some(id))?;
     let dst_dir = match parent {
         Some(_) => dir(lib, parent)?,
         None => PathBuf::new(),
     };
-    // フォルダは1対1なので、パスの包含で子孫を判定できる
     if dst_dir.starts_with(&src) {
         return Err("カテゴリを自分自身や子孫の下へは移せません".into());
     }
@@ -296,7 +274,6 @@ fn transfer_category(
     .map(|_| ())
 }
 
-/// MOVE_CATEGORY の DB の更新。名前と親を移動先のパスから決める。配下のカテゴリと画像の行はパスを持たないので変えない
 pub fn apply_category(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     let (Some(parent), Some(name)) = (op.dst.parent(), op.dst.file_name().and_then(|n| n.to_str()))
     else {
@@ -314,26 +291,19 @@ pub fn apply_category(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     }
 }
 
-/// カテゴリのフォルダをゴミ箱へ移す操作の、pending_ops の種類
 pub const TRASH_CATEGORY: &str = "trash_category";
 
-// ?1 のカテゴリと、その子孫のカテゴリ
 pub(crate) const SUBTREE: &str = "WITH RECURSIVE sub(id) AS (
     SELECT ?1 UNION ALL SELECT c.id FROM categories c JOIN sub ON c.parent_id = sub.id
 )";
 
 #[derive(Debug, Default, Serialize)]
 pub struct Deleted {
-    /// 未分類へ移した画像
     pub moved: Vec<Moved>,
     pub failed: Vec<Failed>,
-    /// カテゴリを消せなかった理由。None ならカテゴリは子カテゴリごと消えた
     pub error: Option<String>,
 }
 
-/// カテゴリを子カテゴリごと削除する（FR-404）。配下の画像を未分類へ移してから、フォルダを .kura/trash/ へ移し、
-/// 移した先で .DS_Store だけか空のフォルダを消す。管理外のファイルが残ったフォルダはゴミ箱に残る。
-/// 移せない画像が1枚でもあれば、カテゴリもフォルダも消さない
 pub fn delete(lib: &mut Library, id: i64) -> Result<Deleted, String> {
     let src = dir(lib, Some(id))?;
     let ids = ids(lib, &live_in_subtree(), id)?;
@@ -354,11 +324,7 @@ pub fn delete(lib: &mut Library, id: i64) -> Result<Deleted, String> {
     Ok(out)
 }
 
-/// 配下に画像の残っていないカテゴリを、子カテゴリごとフォルダを .kura/trash/ へ移して消す（FR-404、FR-417）。
-/// 移した先で .DS_Store だけか空のフォルダを消し、管理外のファイルが残ったフォルダはゴミ箱に残す
 fn trash_folder(lib: &mut Library, id: i64, src: &Path) -> Result<(), String> {
-    // 空のフォルダも含めてまとめてゴミ箱へ移し、カテゴリの行の削除と1つの操作にする。
-    // ライブラリの中で先にフォルダを消していくと、途中で失敗したときにフォルダのないカテゴリが残るため
     let trash = Path::new(TRASH_DIR);
     let name = src.file_name().unwrap().to_string_lossy().into_owned();
     fs::create_dir_all(lib.root.join(trash))
@@ -384,19 +350,13 @@ fn trash_folder(lib: &mut Library, id: i64, src: &Path) -> Result<(), String> {
 
 #[derive(Debug, Default, Serialize)]
 pub struct Merged {
-    /// 統合先へ移した画像の枚数。子カテゴリごと移した画像も数える
     pub moved: usize,
     pub failed: Vec<Failed>,
-    /// 消せずに残したカテゴリがあれば、その理由（最初の1つ）。None なら元のカテゴリは子カテゴリごと消えた
     pub error: Option<String>,
 }
 
-/// カテゴリ src を dst に統合する（FR-417）。src の画像を dst へ移し、子カテゴリを dst の子にする。
-/// dst に同じ名前の子カテゴリがあれば、その2つも同じ手順で統合する。空になった src はカテゴリの削除と同じく消す。
-/// 移せない画像や子カテゴリがあれば、それを含むカテゴリは消さずに残し、残りを続ける
 pub fn merge(lib: &mut Library, src: i64, dst: i64) -> Result<Merged, String> {
     let (from, to) = (dir(lib, Some(src))?, dir(lib, Some(dst))?);
-    // フォルダは1対1なので、パスの包含で子孫を判定できる
     if to.starts_with(&from) {
         return Err("カテゴリを自分自身や子孫へは統合できません".into());
     }
@@ -405,7 +365,6 @@ pub fn merge(lib: &mut Library, src: i64, dst: i64) -> Result<Merged, String> {
     Ok(out)
 }
 
-/// src を dst に統合し、src を消せたかを返す。root は利用者が選んだ統合元
 fn merge_into(
     lib: &mut Library,
     src: i64,
@@ -426,9 +385,6 @@ fn merge_into(
     let kids = children(lib, src)?;
     let twins = children(lib, dst)?;
     for (child, name) in kids {
-        // 同じ名前はフォルダの名前と同じく、正規化と大文字・小文字の違いを無視して比べる。
-        // 親へ統合するとき、統合元自身は同じ名前の子に当たっても統合先にしない（消えるカテゴリへ移すことになるため）。
-        // その子はフォルダの名前がぶつかって移せず、残る
         let key = fileops::key(name.as_ref());
         let twin = twins
             .iter()
@@ -478,7 +434,6 @@ fn children(lib: &Library, id: i64) -> Result<Vec<(i64, String)>, String> {
     Ok(rows)
 }
 
-// ?1 のカテゴリと子孫のカテゴリにある、ゴミ箱にない画像
 fn live_in_subtree() -> String {
     format!(
         "{SUBTREE} SELECT id FROM images WHERE deleted_at IS NULL AND category_id IN sub ORDER BY id"
@@ -495,9 +450,6 @@ fn ids(lib: &Library, sql: &str, id: i64) -> Result<Vec<i64>, String> {
     Ok(ids)
 }
 
-/// TRASH_CATEGORY の DB の更新。カテゴリを子孫ごと消す。ゴミ箱の画像は category_id を空にし、
-/// 復元（FR-511）で元のカテゴリが消えたと分かるよう category_deleted に印を付ける。
-/// 未分類へ移していない画像が残っていれば、外部キーの制約で失敗する
 pub fn apply_trash_category(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     tx.execute(
         &format!(
@@ -515,12 +467,10 @@ pub fn apply_trash_category(tx: &Transaction, op: &PendingOp) -> Result<(), Stri
     .map_err(err)
 }
 
-/// .DS_Store だけか空のフォルダを、深い方から消す。管理外のファイルが残るフォルダは消さない。返り値は path を消したか
 fn prune(path: &Path) -> std::io::Result<bool> {
     let mut keep = false;
     for e in fs::read_dir(path)? {
         let e = e?;
-        // シンボリックリンクはたどらず、管理外のファイルとして残す
         if e.file_type()?.is_dir() {
             keep |= !prune(&e.path())?;
         } else {
@@ -549,7 +499,6 @@ pub(crate) mod tests {
     use super::*;
     use crate::library::{self, UNCATEGORIZED_DIR};
 
-    // fileops のテストと同じく、KURA_TEST_DIR に exFAT などのボリュームを指定できる
     pub(crate) fn setup() -> (TempDir, Library) {
         let dir = match std::env::var_os("KURA_TEST_DIR") {
             Some(base) => tempfile::tempdir_in(base).unwrap(),
@@ -678,7 +627,6 @@ pub(crate) mod tests {
         let (_d, mut lib) = setup();
         create(&mut lib, None, "Pose").unwrap();
 
-        // 大文字・小文字と正規化（NFD の「ポ」）の違いは同名とみなす
         for name in ["Pose", "POSE"] {
             let err = create(&mut lib, None, name).err().unwrap();
             assert!(err.contains("同じ名前"), "{err}");
@@ -723,7 +671,6 @@ pub(crate) mod tests {
     fn フォルダを作れなければカテゴリも残さない() {
         let (_d, mut lib) = setup();
         let pose = create(&mut lib, None, "ポーズ").unwrap();
-        // 読めるが書き込めない親フォルダ。名前の検査は通り、フォルダの作成で失敗する
         let parent = lib.root.join("ポーズ");
         if !lock(&parent) {
             return;
@@ -737,7 +684,6 @@ pub(crate) mod tests {
         assert_eq!(fs::read_dir(&parent).unwrap().count(), 0);
     }
 
-    /// category のフォルダに中身 body のファイルを置き、画像として登録する
     pub(crate) fn put(lib: &Library, category: Option<i64>, name: &str, body: &str) -> i64 {
         fs::write(lib.root.join(dir(lib, category).unwrap()).join(name), body).unwrap();
         lib.conn
@@ -826,7 +772,6 @@ pub(crate) mod tests {
         let (_d, mut lib) = setup();
         let pose = create(&mut lib, None, "ポーズ").unwrap();
         let first = put(&lib, Some(pose), "a.jpg", "先客");
-        // Finder で置いた、大文字だけが違う管理外のファイルも衝突として数える
         fs::write(lib.root.join("ポーズ/A (2).jpg"), "管理外").unwrap();
         let a = put(&lib, None, "a.jpg", "A");
 
@@ -916,7 +861,6 @@ pub(crate) mod tests {
         let pose = create(&mut lib, None, "ポーズ").unwrap();
         let a = put(&lib, Some(pose), "a.jpg", "A");
 
-        // NFD の「ポ」も NFC にそろえる
         let name = rename_image(&mut lib, a, "ホ\u{309a}ーズ.参考").unwrap();
 
         assert_eq!(name, "ポーズ.参考.jpg");
@@ -942,7 +886,6 @@ pub(crate) mod tests {
         let (_d, mut lib) = setup();
         let a = put(&lib, None, "a.jpg", "A");
         put(&lib, None, "b.jpg", "B");
-        // Finder で置いた管理外のファイルも、大文字・小文字を無視して衝突として数える
         fs::write(lib.root.join("_未分類/C.jpg"), "管理外").unwrap();
 
         for stem in ["b", "B", "c"] {
@@ -1012,7 +955,6 @@ pub(crate) mod tests {
         let pose = create(&mut lib, None, "ポーズ").unwrap();
         let sit = create(&mut lib, Some(pose), "座り").unwrap();
         let a = put(&lib, None, "a.jpg", "A");
-        // 予定の記録と rename までを済ませ、DB の更新の前に止まった状態を作る
         lib.conn
             .execute(
                 "INSERT INTO pending_ops(kind, target_id, copy, src, dst)
@@ -1112,7 +1054,6 @@ pub(crate) mod tests {
         let (_d, mut lib) = setup();
         let pose = create(&mut lib, None, "ポーズ").unwrap();
 
-        // NFD の「ポ」も同じ名前
         rename(&mut lib, pose, "ホ\u{309a}ーズ").unwrap();
 
         assert_eq!(cat(&lib, pose), ("ポーズ".into(), None));
@@ -1263,7 +1204,6 @@ pub(crate) mod tests {
         let pose = create(&mut lib, None, "ポーズ").unwrap();
         let sit = create(&mut lib, Some(pose), "座り").unwrap();
         let chair = create(&mut lib, Some(sit), "椅子").unwrap();
-        // 名前が前方一致するだけの別のカテゴリの下へは移せる
         let poses = create(&mut lib, None, "ポーズ集").unwrap();
 
         for parent in [pose, sit, chair] {
@@ -1317,7 +1257,6 @@ pub(crate) mod tests {
         let pose = create(&mut lib, None, "ポーズ").unwrap();
         let sit = create(&mut lib, Some(pose), "座り").unwrap();
         let wear = create(&mut lib, None, "服飾").unwrap();
-        // 予定の記録と rename までを済ませ、DB の更新の前に止まった状態を作る（移動と名前変更を同時に）
         lib.conn
             .execute(
                 "INSERT INTO pending_ops(kind, target_id, copy, src, dst)
@@ -1374,7 +1313,6 @@ pub(crate) mod tests {
         create(&mut lib, None, "服飾").unwrap();
         let a = put(&lib, Some(pose), "a.jpg", "A");
         let b = put(&lib, Some(chair), "b.png", "B");
-        // Finder が作る .DS_Store だけが残るフォルダは消してよい
         fs::write(lib.root.join("ポーズ/座り/.DS_Store"), b"").unwrap();
 
         let r = delete(&mut lib, pose).unwrap();
@@ -1407,7 +1345,6 @@ pub(crate) mod tests {
         assert_eq!(r.error, None);
         assert_eq!(row(&lib, a), ("a.jpg".into(), None));
         assert_eq!(files(&lib, ""), [".kura", "_未分類"]);
-        // 管理外のファイルがあるフォルダは中身ごと残し、.DS_Store だけのフォルダは消す
         assert_eq!(files(&lib, ".kura/trash"), ["ポーズ"]);
         assert_eq!(files(&lib, ".kura/trash/ポーズ"), ["座り"]);
         assert_eq!(
@@ -1452,7 +1389,6 @@ pub(crate) mod tests {
 
         let r = delete(&mut lib, pose).unwrap();
 
-        // 復元のとき（FR-511）、元のカテゴリが消えたことを知らせられるように印を残す
         assert_eq!(r.error, None);
         assert_eq!(r.moved, []);
         assert_eq!(row(&lib, trashed), ("t.jpg".into(), None));
@@ -1503,7 +1439,6 @@ pub(crate) mod tests {
 
         unlock(&trash);
         assert!(r.error.is_some());
-        // 画像は未分類へ移ったまま。カテゴリとフォルダは残る
         assert_eq!(row(&lib, a), ("a.jpg".into(), None));
         assert!(lib.root.join("ポーズ").is_dir());
         assert_eq!(categories(&lib), ["ポーズ"]);
@@ -1573,7 +1508,6 @@ pub(crate) mod tests {
 
         assert_eq!(r.error, None);
         assert_eq!(r.failed, []);
-        // 子カテゴリごと移した画像も数える
         assert_eq!(r.moved, 2);
         assert_eq!(row(&lib, a), ("a.jpg".into(), Some(wear)));
         assert_eq!(row(&lib, b), ("b.jpg".into(), Some(sit)));
@@ -1581,7 +1515,6 @@ pub(crate) mod tests {
         assert_eq!(files(&lib, "服飾"), ["a.jpg", "座り"]);
         assert_eq!(files(&lib, "服飾/座り"), ["b.jpg"]);
         assert_eq!(files(&lib, ""), [".kura", "_未分類", "服飾"]);
-        // 管理外のファイルはカテゴリの削除と同じくフォルダごとゴミ箱に残る
         assert_eq!(files(&lib, ".kura/trash/ポーズ"), ["メモ.txt"]);
         assert_eq!(categories(&lib), ["座り", "服飾"]);
         assert_eq!(pending(&lib), 0);
@@ -1594,7 +1527,6 @@ pub(crate) mod tests {
         let sit = create(&mut lib, Some(woman), "Sit").unwrap();
         let chair = create(&mut lib, Some(sit), "椅子").unwrap();
         let man = create(&mut lib, None, "男性").unwrap();
-        // 大文字・小文字の違いは、カテゴリを作るときと同じく同じ名前とみなす
         let sit2 = create(&mut lib, Some(man), "sit").unwrap();
         let chair2 = create(&mut lib, Some(sit2), "椅子").unwrap();
         let a = put(&lib, Some(chair), "a.jpg", "A1");
@@ -1605,7 +1537,6 @@ pub(crate) mod tests {
 
         assert_eq!(r.error, None);
         assert_eq!(r.moved, 2);
-        // 同じ名前のファイルには、カテゴリの設定と同じく番号を付ける
         assert_eq!(row(&lib, a), ("a (2).jpg".into(), Some(chair2)));
         assert_eq!(row(&lib, b), ("b.jpg".into(), Some(sit2)));
         assert_eq!(row(&lib, old), ("a.jpg".into(), Some(chair2)));
@@ -1708,7 +1639,6 @@ pub(crate) mod tests {
         assert_eq!(r.failed.len(), 1);
         assert!(r.failed[0].message.contains("injected"), "{:?}", r.failed);
         assert_eq!(row(&lib, a), ("a.jpg".into(), Some(wear)));
-        // ファイルは移った後なので、予定を残して起動時の後始末に任せる。元のカテゴリは消さない
         assert_eq!(read(&lib, "服飾/b.jpg"), "B");
         assert_eq!(pending(&lib), 1);
         assert_eq!(categories(&lib), ["ポーズ", "服飾"]);

@@ -1,4 +1,3 @@
-/* ヘルプ（NFR-14）。docs/user-guide.md を読む幅の1段で出す */
 .help {
   max-width: var(--size-settings);
   margin: 0 auto;

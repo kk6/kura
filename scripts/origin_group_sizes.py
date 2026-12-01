@@ -22,7 +22,6 @@ import numpy as np
 from measure_same_origin import content_model
 
 DIM = 768
-# 2万枚 × 1024 行の float32 で約80MB。これより大きく切ると、メモリを食う
 BLOCK = 1024
 
 
@@ -34,7 +33,6 @@ def connect(kura: Path, name: str) -> sqlite3.Connection:
 
 
 def load(library: Path) -> tuple[list[int], np.ndarray]:
-    """比べる画像の id（昇順）と、その内容のベクトル（行ごと）を返す。"""
     kura = library.expanduser() / ".kura"
     images = (
         connect(kura, "kura.db")
@@ -56,7 +54,6 @@ def load(library: Path) -> tuple[list[int], np.ndarray]:
 
 
 def edges(m: np.ndarray, floor: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """類似度が floor 以上の2枚（a < b）と、その類似度。"""
     ea, eb, es = [], [], []
     for s in range(0, len(m), BLOCK):
         sims = m[s : s + BLOCK] @ m.T
@@ -71,7 +68,6 @@ def edges(m: np.ndarray, floor: float) -> tuple[np.ndarray, np.ndarray, np.ndarr
 
 
 def roots(n: int, a: np.ndarray, b: np.ndarray) -> list[int]:
-    """2枚ずつつないだ組の代表（組の中で一番小さい番号）を、画像ごとに返す。"""
     parent = list(range(n))
 
     def root(i: int) -> int:

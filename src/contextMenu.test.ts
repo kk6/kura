@@ -121,7 +121,6 @@ describe('imageMenu', () => {
 })
 
 describe('parentMoves', () => {
-  // A（一番上）/ B / C、と D（一番上）
   const categories = [
     { id: 1, name: 'A', parent_id: null, collapsed: false },
     { id: 2, name: 'B', parent_id: 1, collapsed: false },

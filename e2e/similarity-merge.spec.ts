@@ -1,8 +1,6 @@
 import { expect, test, type Page } from './fixtures'
 import { thumbs } from './gallery-helpers'
 
-// 「1枚にまとめる…」（FR-610）。モックは20枚。1枚目のタグは「あおり」「座り」、14枚目は「振り返り」、15枚目は「あおり」「座り」
-// （src/mocks/ipc.ts の IMAGES）。ファイルサイズは id が大きいほど大きい（imageDetail）
 const name = (id: number) => `ref_${String(id).padStart(5, '0')}.jpg`
 const thumb = (page: Page, id: number) => thumbs(page).and(page.getByAltText(name(id), { exact: true }))
 const detail = (page: Page) => page.getByRole('complementary', { name: '詳細' })
@@ -59,7 +57,6 @@ test('結果で3枚を選んでまとめると、1枚が残りほかはゴミ箱
 
   const d = dialog(page)
   await expect(d.getByRole('heading')).toHaveText('3枚を1枚にまとめる')
-  // 初期値は画素数の一番大きい画像。同じならファイルサイズの大きい方（id の大きい方）
   await expect(d.getByRole('radio', { checked: true })).toHaveCount(1)
   const sizes = await d
     .locator('.merge__image')
@@ -71,7 +68,6 @@ test('結果で3枚を選んでまとめると、1枚が残りほかはゴミ箱
     )
   const best = sizes.sort((a, b) => b[1] * b[2] - a[1] * a[2] || b[0] - a[0])[0][0]
   await expect(d.getByRole('radio', { name: name(best) })).toBeChecked()
-  // タグは3枚のタグを合わせたもの
   await expect(d.locator('.tag')).toHaveText(['あおり', '座り', '振り返り'])
   await page.screenshot({ path: 'test-results/merge-dialog.png' })
 

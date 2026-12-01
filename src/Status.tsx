@@ -3,7 +3,6 @@ import './Status.css'
 
 export type StatusKind = 'error' | 'warning' | 'success' | 'info'
 
-// docs/design.md「状態の表示」。色の見分けにくい環境や読み上げでも区別できるよう、色・アイコンの形・先頭の言葉の3つで示す
 const PREFIX: Record<StatusKind, string> = {
   error: 'エラー：',
   warning: '注意：',

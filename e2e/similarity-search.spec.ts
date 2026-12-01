@@ -2,7 +2,6 @@ import { rankSimilar } from '../src/similarity'
 import { expect, test, type Page } from './fixtures'
 import { thumbs } from './gallery-helpers'
 
-// モックは20枚にする。最後の3枚（18〜20）は未計算。類似度は id から決まる（src/mocks/ipc.ts の similarImages）
 const COUNT = 20
 const UNCOMPUTED = [18, 19, 20]
 const name = (id: number) => `ref_${String(id).padStart(5, '0')}.jpg`
@@ -46,10 +45,8 @@ const findButton = (page: Page) =>
 const toolbar = (page: Page) => page.locator('.gallery__toolbar')
 const slider = (page: Page, label: string) => page.getByRole('group', { name: '観点ごとの重み' }).getByLabel(label)
 
-// モックのポーズ。id が4の倍数なら人物なし、4で割って2余るなら関節が足りない、奇数ならポーズあり
 const posed = (id: number) => id % 2 === 1
 
-// モックの similarImages と同じ値で、重みを掛けた並びを出す。weights に無いポーズの重みは初期値の50
 function expected(base: number, weights: Record<string, number>, keep: (id: number) => boolean = () => true) {
   const ids = Array.from({ length: COUNT - UNCOMPUTED.length }, (_, i) => i + 1)
   const score = (id: number, k: number) => (id === base ? 3 : Math.sin(id * k + base))
@@ -68,8 +65,6 @@ function expected(base: number, weights: Record<string, number>, keep: (id: numb
   ).filter(keep)
 }
 
-// 一覧の上から順に、列をまたいで並ぶ。左上から読んだ順と、並びの先頭からの順は、上端の近い所で前後する。
-// そのため先頭（基準画像）と、並びに含まれる画像の集合で確かめ、順は重みの単体テスト（Vitest）で確かめる
 async function expectResults(page: Page, ids: number[]) {
   await expect
     .poll(() => listed(page).then((l) => [...l].sort((a, b) => a - b)))
@@ -125,7 +120,6 @@ test('押すと結果のモードになり、基準画像が先頭で、未計�
   await open(page)
   const before = await listed(page)
   const list = page.getByRole('main', { name: '画像の一覧' })
-  // 押した画像が見える所まで一覧が動かないよう、選んでからスクロールする
   await pick(page, 5)
   await list.evaluate((el) => (el.scrollTop = 200))
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(200)
@@ -138,7 +132,6 @@ test('押すと結果のモードになり、基準画像が先頭で、未計�
   await expect(page.getByRole('combobox', { name: '並べ替え' })).toHaveCount(0)
   await expect(slider(page, '写っているもの')).toHaveValue('50')
   await expect(slider(page, '明暗と線の配置')).toHaveValue('50')
-  // ラベルだけでは何を比べるか分からなかったので、下の2行目に短い説明を出す（タスク11で見つけた）
   await expect(slider(page, '写っているもの')).toHaveAccessibleDescription('人や物、場面')
   await expect(slider(page, '明暗と線の配置')).toHaveAccessibleDescription('明るい所と暗い所、線の向き')
   await expect(page.getByRole('contentinfo')).toContainText('17枚')
@@ -168,7 +161,6 @@ test('Escape は拡大表示、選択の順に外し、何もなければ結果�
   await page.getByRole('menuitem', { name: '似た画像を探す' }).click()
   await expect(toolbar(page).getByAltText(`基準の画像 ${name(3)}`)).toBeVisible()
 
-  // 拡大表示の左右は結果の並び順
   const order = expected(3, { content: 50, composition: 50 })
   await pick(page, order[0])
   await page.keyboard.press(' ')
@@ -207,7 +199,6 @@ test('結果を拡大表示している間、帯の「閉じる」は1つで、�
   await close.click()
   await expect(zoom).toHaveCount(0)
   await expect(toolbar(page).getByRole('heading')).toHaveText('似た画像')
-  // 結果のモードの「閉じる」に戻る
   await close.click()
   await expect(toolbar(page).getByRole('heading')).toHaveText('すべての画像')
 })
@@ -276,7 +267,6 @@ test('基準画像にポーズがないときは体の姿勢のスライダー�
     await toolbar(page).getByRole('button', { name: '閉じる', exact: true }).click()
   }
 
-  // 3a から更新してポーズのモデルがないときは、ポーズのある画像でも比べない
   await page.evaluate(() => sessionStorage.setItem('mock.missingPose', '1'))
   await pick(page, 5)
   await findButton(page).click()
@@ -290,7 +280,6 @@ test('結果をカテゴリ・タグ・検索バーで絞り込め、件数は�
   await pick(page, 1)
   await findButton(page).click()
 
-  // 「あおり」は id が3の倍数の画像（11枚目から）と1枚目に付いている
   await page
     .getByRole('navigation', { name: 'サイドバー' })
     .getByRole('button', { name: /^あおり/ })
@@ -300,7 +289,6 @@ test('結果をカテゴリ・タグ・検索バーで絞り込め、件数は�
   await expect(page.getByRole('contentinfo')).toContainText('3 / 17枚')
 
   await page.getByRole('combobox', { name: '検索' }).fill('ref_0001')
-  // ref_00010〜ref_00019 のうち、あおりが付いていて計算済みなのは 12 と 15
   await expectResults(
     page,
     expected(1, { content: 50, composition: 50 }, (id) => [12, 15].includes(id)),

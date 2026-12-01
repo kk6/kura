@@ -1,7 +1,3 @@
-//! 閉じる・終了・切り替えの前に、各ウィンドウの未保存の変更（ボードの配置、入力中のメモ）の保存を待つ
-//! （FR-704、FR-105、FR-711、FR-411）。変更は画面が持っているので、Rust は保存を頼んで結果を待つだけにする。
-//! 遷移を決めるのは Rust の1か所にし、ウィンドウごとに勝手に閉じたり終了したりしない（spikes/board-native）
-
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -11,19 +7,15 @@ type Reply = Result<(), String>;
 
 #[derive(Default)]
 struct State {
-    /// 保存の依頼を受け取れるウィンドウ。画面を読み込む前のウィンドウには、保存するものがない
     ready: HashSet<String>,
     next: u64,
-    /// 依頼の id から、頼んだウィンドウのラベルと応答の送り先
     waiting: HashMap<u64, (String, Sender<Reply>)>,
-    /// 待っている遷移があるか。2つの遷移を重ねると、片方の結果で他方を進めてしまうため1つずつにする
     busy: bool,
 }
 
 #[derive(Default, Clone)]
 pub struct Settle(Arc<Mutex<State>>);
 
-/// 1回分の保存待ち。drop すると次の遷移を受け付ける。遅れて届いた応答は捨てる
 pub struct Round {
     state: Arc<Mutex<State>>,
     pub requests: Vec<(String, u64)>,
@@ -43,7 +35,6 @@ impl Settle {
         self.lock().ready.remove(label);
     }
 
-    /// labels のうち受け取れるウィンドウへの依頼を作る。ほかの遷移を待っている間は断る
     pub fn begin(&self, labels: &[&str]) -> Result<Round, String> {
         let mut guard = self.lock();
         let s = &mut *guard;
@@ -66,7 +57,6 @@ impl Settle {
         })
     }
 
-    /// 画面からの応答。待っていない id（遅れて届いた応答）と、頼んでいないウィンドウからの応答は捨てる。
     /// JS の listen は宛先に関係なくイベントを受けるので、別のウィンドウが代わりに答えて成功にしないため
     pub fn reply(&self, label: &str, id: u64, result: Reply) {
         let mut s = self.lock();
@@ -76,14 +66,12 @@ impl Settle {
         }
         log::info!("保存の応答：{label}、{result:?}");
         if let Some((_, tx)) = s.waiting.remove(&id) {
-            // 受け手が先に終わっていても、遅れて届いた応答と同じく捨ててよい
             let _ = tx.send(result);
         }
     }
 }
 
 impl Round {
-    /// すべての応答を待ち、最初の失敗を返す。期限までに応答がなければ失敗として遷移を止める
     pub fn wait(&self, timeout: Duration) -> Reply {
         let deadline = Instant::now() + timeout;
         let mut first = Ok(());

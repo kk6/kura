@@ -287,7 +287,6 @@ mod tests {
     use super::*;
     use crate::library;
 
-    // KURA_TEST_DIR に exFAT などのボリュームを指定すると、そのファイルシステムで同じテストを流せる
     fn setup() -> (TempDir, Library) {
         let dir = match std::env::var_os("KURA_TEST_DIR") {
             Some(base) => tempfile::tempdir_in(base).unwrap(),

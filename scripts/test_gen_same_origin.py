@@ -50,7 +50,6 @@ def test_generate_variant_sizes(tmp_path: Path, name: str, size: tuple) -> None:
 
 
 def test_generate_does_not_mirror(tmp_path: Path) -> None:
-    # 左上の青い四角が、反転していれば右上に移る
     photo(tmp_path / "src" / "a.png")
     generate(tmp_path / "src", tmp_path / "out")
     with Image.open(tmp_path / "out" / "0000" / "saturation140.jpg") as im:

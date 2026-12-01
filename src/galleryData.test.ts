@@ -31,7 +31,6 @@ const image = (id: number, fields: Partial<Image> = {}): Image => ({
   ...fields,
 })
 
-// ポーズ（1）の下に座り（2）、座りの下に椅子（3）。服飾（4）は別の枝
 const gallery = (images: Image[] = []): Gallery => ({
   images,
   categories: [

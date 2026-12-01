@@ -1,4 +1,3 @@
-/* 移す先の候補の一覧をダイアログの外まで出す。ダイアログの中でスクロールさせると、候補が欄の下で切れる */
 .category-dialog {
   overflow: visible;
 }
@@ -23,7 +22,6 @@
   border-top: var(--border);
 }
 
-/* カテゴリの統合（FR-417）で、統合先の欄の下に出す確かめの文 */
 .category-dialog__note {
   margin-top: var(--space-3);
 }

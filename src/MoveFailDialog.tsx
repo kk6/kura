@@ -2,8 +2,6 @@ import { useEffect, useRef } from 'react'
 import Status, { type StatusKind } from './Status'
 import './SkipDialog.css'
 
-// カテゴリを変えたときやゴミ箱の操作で移せなかった画像の一覧（FR-407、FR-511）。見た目は取り込みのスキップの一覧に合わせる。
-// 元URLの注意（FR-208）の一覧にも使い、そのときは kind を warning にする
 export default function MoveFailDialog({
   title = '移せなかった画像',
   kind = 'error',

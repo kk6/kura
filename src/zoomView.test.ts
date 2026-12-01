@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { actualSize, clampView, FIT, panView, scaleOf, zoomRange, zoomViewAt } from './zoomView'
 
-// 枠 800×600 に 1600×1200 の画像を出すと、枠に合わせた倍率は 0.5
 const BIG = { width: 1600, height: 1200 }
-// 枠 800×600 に 200×300 の画像を出すと、枠に合わせた倍率は 2（高さで決まる）
 const SMALL = { width: 200, height: 300 }
 const FRAME = { width: 800, height: 600 }
 
@@ -32,7 +30,6 @@ describe('clampView', () => {
   })
 
   it('画像が枠より大きい向きは端が枠の内側に入らないよう、枠以下の向きは中央に置く', () => {
-    // 2倍で 1600×1200。横は (1600-800)/2=400、縦は (1200-600)/2=300 まで動かせる
     expect(clampView({ zoom: 2, x: 999, y: -999 }, BIG, FRAME)).toEqual({ zoom: 2, x: 400, y: -300 })
     expect(clampView({ zoom: 1, x: 50, y: 50 }, BIG, FRAME)).toEqual({ zoom: 1, x: 0, y: 0 })
   })
@@ -40,7 +37,6 @@ describe('clampView', () => {
 
 describe('zoomViewAt', () => {
   it('point（枠の中央から測った位置）の下に見えている画像の点を動かさない', () => {
-    // 右上 (200, -100) を中心に2倍にすると、中央は (-200, 100) へずれる
     expect(zoomViewAt(FIT, BIG, FRAME, { x: 200, y: -100 }, 2)).toEqual({ zoom: 2, x: -200, y: 100 })
   })
 

@@ -7,7 +7,6 @@ use unicode_normalization::UnicodeNormalization;
 use crate::fileops;
 use crate::library::{err, Library};
 
-/// スマートフォルダ（FR-510）。filter は画面の絞り込みの状態の JSON
 #[derive(Debug, PartialEq, Serialize)]
 pub struct SmartFolder {
     pub id: i64,
@@ -15,7 +14,6 @@ pub struct SmartFolder {
     pub filter: String,
 }
 
-/// 名前の順（タグと同じ）
 pub fn list(lib: &Library) -> Result<Vec<SmartFolder>, String> {
     lib.conn
         .prepare("SELECT id, name, filter FROM smart_folders ORDER BY name, id")
@@ -49,7 +47,6 @@ pub fn create(lib: &Library, name: &str, filter: &str) -> Result<SmartFolder, St
     })
 }
 
-/// 大文字・小文字だけの変更はできる
 pub fn rename(lib: &Library, id: i64, name: &str) -> Result<SmartFolder, String> {
     let (name, key) = name_of(name)?;
     unique(&lib.conn, &key, Some(id))?;
@@ -66,7 +63,6 @@ pub fn rename(lib: &Library, id: i64, name: &str) -> Result<SmartFolder, String>
     Ok(SmartFolder { id, name, filter })
 }
 
-/// 条件だけを消す。画像は変わらない
 pub fn delete(lib: &Library, id: i64) -> Result<(), String> {
     match lib
         .conn
@@ -82,7 +78,6 @@ fn missing(id: i64) -> String {
     format!("スマートフォルダが見つかりません（{id}）")
 }
 
-// 名前の扱いはボードと同じ：前後の空白を除き、正規化（NFC）と大文字・小文字の違いを無視して同じ名前か判定する
 fn name_of(name: &str) -> Result<(String, String), String> {
     let name: String = name.trim().nfc().collect();
     if !(1..=100).contains(&name.chars().count()) {
@@ -108,7 +103,6 @@ fn unique(conn: &Connection, key: &str, except: Option<i64>) -> Result<(), Strin
     Ok(())
 }
 
-// 画面が読めない値を残さないよう、JSON のオブジェクトだけを受ける
 fn object(filter: &str) -> Result<(), String> {
     serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(filter)
         .map(|_| ())

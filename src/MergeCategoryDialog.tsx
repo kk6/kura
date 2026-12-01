@@ -6,7 +6,6 @@ import './SkipDialog.css'
 import './Classify.css'
 import './CategoryDialog.css'
 
-// サイドバーの右クリックの「統合…」（FR-417）。統合先を詳細パネルと同じ欄で選び、移す枚数と子カテゴリの数を見せて確かめる
 export default function MergeCategoryDialog({
   id,
   categories,
@@ -16,7 +15,6 @@ export default function MergeCategoryDialog({
 }: {
   id: number
   categories: Category[]
-  // 統合元と子孫のカテゴリにある画像の枚数
   images: number
   onConfirm: (into: number) => void
   onClose: () => void
@@ -26,7 +24,6 @@ export default function MergeCategoryDialog({
   useEffect(() => ref.current?.showModal(), [])
   const gone = subtree(categories, id)
   const name = categories.find((c) => c.id === id)?.name
-  // 統合先には、元のカテゴリ自身とその子孫は選べない。子孫は丸ごと外れるので、残りの道筋は変わらない
   const choices = categories.filter((c) => !gone.has(c.id))
   const target = choices.find((c) => c.id === into)?.name
 

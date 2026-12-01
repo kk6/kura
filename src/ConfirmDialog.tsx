@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import './SkipDialog.css'
 
-// 取り消せない操作の前の確認。カテゴリの削除（FR-404）とゴミ箱を空にする（FR-511）で、何が消えるかを件数で見せる
 export default function ConfirmDialog({
   title,
   confirm,
@@ -10,7 +9,6 @@ export default function ConfirmDialog({
   onClose,
 }: {
   title: string
-  // 実行するボタンの文言
   confirm: string
   children: ReactNode
   onConfirm: () => void
@@ -20,7 +18,6 @@ export default function ConfirmDialog({
   const cancel = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     ref.current?.showModal()
-    // 取り消せない操作なので、Enter を押しただけでは実行しないようキャンセルを選んでおく
     cancel.current?.focus()
   }, [])
 

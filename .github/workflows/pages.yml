@@ -1,6 +1,5 @@
 name: Pages
 
-# 紹介ページ（homepage/）を GitHub Pages に公開する。ページが使う画像・アイコン・トークンも変わったら出し直す
 on:
   push:
     branches: [main]
@@ -15,7 +14,6 @@ on:
 permissions:
   contents: read
 
-# 公開が重なったら、後から来た方を待たせる（途中の公開は取り消さない）
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -33,7 +31,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # 画像・アイコン・トークンは元の場所からコピーする。二重に持つと食い違うため
       - name: ページを組み立てる
         run: |
           mkdir -p "$RUNNER_TEMP/site"

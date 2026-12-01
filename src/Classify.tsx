@@ -6,15 +6,12 @@ import { candidates, categoryCandidates, categoryOptions, moveActive, recentCand
 import type { Category, CountedTag, Image, Tag } from './galleryTypes'
 import './Classify.css'
 
-// キーボードで選んでいる候補が、一覧のスクロールの外に出ないようにする
 function useKeepActiveVisible(listId: string, active: number) {
   useEffect(() => {
     if (active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' })
   }, [listId, active])
 }
 
-// 選んだ画像（1枚でも複数でも）のカテゴリ（FR-402、FR-407）。入力欄を押すと未分類とすべてのカテゴリを出し、
-// 文字を入れると道筋で絞り込む。選ぶとすぐに移す
 export function CategorySelect({
   id = 'detail-category',
   selected,
@@ -22,20 +19,15 @@ export function CategorySelect({
   onAssign,
   uncategorized = true,
 }: {
-  // ラベルと結ぶ id。詳細パネルの欄と、右クリックの「カテゴリを変える…」のダイアログの欄（FR-416）を分ける
   id?: string
   selected: Pick<Image, 'id' | 'category_id'>[]
   categories: Category[]
-  // 移せなかった画像はステータスバーに出すので、reject するのはカテゴリがないときなど全体の失敗だけ
   onAssign: (ids: number[], category: number | null) => Promise<void>
-  // false なら未分類を候補に出さず、カテゴリがないときは空欄にする（カテゴリの統合の統合先。FR-417）
   uncategorized?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // 入力中の文字。null は候補を閉じていて、今のカテゴリを出している状態
   const [text, setText] = useState<string | null>(null)
-  // 候補のうちキーボードで選んでいるもの。-1 はまだ選んでいない
   const [active, setActive] = useState(-1)
   const listId = useId()
   useKeepActiveVisible(listId, active)
@@ -74,7 +66,6 @@ export function CategorySelect({
       setActive(next)
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      // 上下キーで選んでいなければ、文字を入れたときだけ先頭の候補にする（空の Enter で未分類へ移さない）
       const choice = shown[active] ?? (text?.trim() ? shown[0] : undefined)
       if (choice) pick(choice.id)
     } else if (e.key === 'Escape') {
@@ -90,7 +81,6 @@ export function CategorySelect({
           autoCapitalize="off"
           id={id}
           className={error ? 'tag-input__field tag-input__field--error' : 'tag-input__field'}
-          // 入力中は今のカテゴリを薄く出し、何から変えるのかを残す
           placeholder={mixed ? '複数のカテゴリ' : text === null ? '' : current}
           autoComplete="off"
           role="combobox"
@@ -110,7 +100,6 @@ export function CategorySelect({
           onClick={() => text === null && setText('')}
           onBlur={close}
         />
-        {/* セレクトボックスだったときと同じく、一覧から選べることを山形で示す */}
         <span className="tag-input__chevron">
           <Icon d="M6 9l6 6 6-6" />
         </span>
@@ -137,8 +126,6 @@ export function CategorySelect({
   )
 }
 
-// 選んだ画像のタグ（FR-406、FR-407）。付いているタグを外し、入力したタグを全部に付ける。
-// 入力中は、名前に入力した文字を含む既存のタグを候補に出す
 export function TagEditor({
   ids,
   tags,
@@ -151,11 +138,8 @@ export function TagEditor({
 }: {
   ids: number[]
   tags: Tag[]
-  // 選んだ画像の付いているタグ。詳細パネルの外で変わったら（サイドバーへのドラッグ。FR-514）読み直す
   stamp?: string
-  // この起動の間に付けたタグの id。新しい順。入力欄の下に出し、押すと付ける
   recent: number[]
-  // 最近使ったタグを出す件数。0 は出さない（設定の「タグ」。FR-419）
   recentLimit: number
   onCreated: (tag: Tag) => void
   onTagged: (tag: number, ids: number[]) => void
@@ -164,7 +148,6 @@ export function TagEditor({
   const [on, setOn] = useState<CountedTag[] | null>(null)
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
-  // 候補のうちキーボードで選んでいるもの。-1 は入力した文字そのもの
   const [active, setActive] = useState(-1)
   const [error, setError] = useState<string | null>(null)
   const listId = useId()
@@ -180,7 +163,6 @@ export function TagEditor({
     return () => {
       current = false
     }
-    // タグ管理（FR-408）で名前が変わったり消えたりしたら読み直す
   }, [refresh, tags, stamp])
 
   const run = async (op: Promise<unknown>) => {
@@ -205,7 +187,6 @@ export function TagEditor({
 
   const onAll = new Set((on ?? []).filter((t) => t.count === ids.length).map((t) => t.id))
   const shown = focused ? candidates(tags, text, onAll) : []
-  // 付いているタグを読むまでは、どれが付いているか分からないので出さない
   const recents = on ? recentCandidates(tags, recent, onAll, recentLimit) : []
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {

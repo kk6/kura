@@ -1,5 +1,3 @@
-//! ライブラリ全体から元が同じ画像の組を探す（FR-611）。基準は5.6 の「元が同じ画像の整理」、
-//! しきい値は4章の「元が同じ画像（FR-610、FR-611）のしきい値」
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
@@ -8,17 +6,13 @@ use crate::features;
 use crate::library::{err, Access};
 use crate::manifest::Aspect;
 
-/// 元が同じとみなす、内容のそろえる前のコサイン類似度
 pub const SAME: f32 = 0.98;
-/// 比べる観点。構図とポーズは使わない（5.6 の「元が同じ画像の整理」）
 pub const CONTENT: &str = "content";
 
-/// 探す回の合図。探し始めるたびと、中止するたびに1つ増やす（calc.rs の generation と同じ作り）
 #[derive(Default)]
 pub struct Search(AtomicU64);
 
 impl Search {
-    /// 前の回を止めて、新しい回の番号を返す
     fn begin(&self) -> u64 {
         self.0.fetch_add(1, Ordering::SeqCst) + 1
     }
@@ -45,15 +39,12 @@ fn dot(a: &[f32], b: &[f32]) -> f32 {
     acc.iter().sum::<f32>() + tail
 }
 
-/// 進み具合。done と total は比べる2枚の組の数
 #[derive(Clone, Copy, serde::Serialize)]
 pub struct Progress {
     pub done: usize,
     pub total: usize,
 }
 
-/// 全部の2枚を比べ、元が同じとみなした2枚をつないだ組（2枚以上）を返す。組の中は id の昇順、
-/// 組は先頭の id の昇順。stop が true を返したら None。progress はおよそ0.1秒ごとに呼ぶ
 fn group(
     ids: &[i64],
     vectors: &[f32],
@@ -69,7 +60,6 @@ fn group(
         .min(n.max(1));
     let done = AtomicUsize::new(0);
     let finished = AtomicUsize::new(0);
-    // 各スレッドは i を threads 個おきに受け持つ。行ごとの組の数が違っても、受け持ちの量がほぼそろう
     let pairs: Vec<Option<Vec<(usize, usize)>>> = thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
             .map(|t| {
@@ -132,10 +122,8 @@ fn group(
     Some(groups)
 }
 
-/// 比べる画像（ゴミ箱でも「見つからない」でもなく、内容の特徴量がある画像）の id と、その内容の特徴量を読む。ロックはこの間だけ持つ。features.db がなければ空
 fn load(lib: &impl Access, content: &Aspect) -> Result<(Vec<i64>, Vec<f32>), String> {
     lib.with(|l| {
-        // 類似画像検索を使ったことのないライブラリには features.db を作らない（設計メモ2章）
         if !features::path(&l.root).exists() {
             return Ok((Vec::new(), Vec::new()));
         }
@@ -166,7 +154,6 @@ fn load(lib: &impl Access, content: &Aspect) -> Result<(Vec<i64>, Vec<f32>), Str
     })
 }
 
-/// ライブラリ全体から元が同じ画像の組を探す。中止されたら None。前の回が動いていれば止める
 pub fn find(
     lib: &impl Access,
     search: &Search,
@@ -183,7 +170,6 @@ pub fn find(
         return Ok(None);
     }
     let groups = group(&ids, &vectors, content.dim, &|| search.stale(gen), progress);
-    // 比べ終えた後に中止されたときも、結果を出さない
     Ok(groups.filter(|_| !search.stale(gen)))
 }
 
@@ -205,7 +191,6 @@ mod tests {
         assert!((dot(&a, &b) - plain).abs() < 1e-4);
     }
 
-    /// 長さ1の2次元ベクトル。角度（度）で向きを決める。cos(11.5°) ≒ 0.98
     fn unit(deg: f32) -> [f32; 2] {
         let r = deg.to_radians();
         [r.cos(), r.sin()]
@@ -221,7 +206,6 @@ mod tests {
         aspect(CONTENT, "m1", 2)
     }
 
-    /// 画像を1枚足して id を返す。state は "" か "trash" か "missing"。deg があれば特徴量を書く
     fn add(lib: &Mutex<Option<Library>>, name: &str, state: &str, deg: Option<f32>) -> i64 {
         let (deleted, missing) = match state {
             "trash" => (Some(1), None),
@@ -256,11 +240,9 @@ mod tests {
     #[test]
     fn 元が同じ2枚をつないで組にする() {
         let (_d, lib) = open();
-        // a と b、b と c は元が同じ（10°差）。a と c は20°差で、b を通して1つの組になる
         let a = add(&lib, "a.jpg", "", Some(0.0));
         let b = add(&lib, "b.jpg", "", Some(10.0));
         let c = add(&lib, "c.jpg", "", Some(20.0));
-        // 離れた2枚の組と、どこにもつながらない1枚
         let d = add(&lib, "d.jpg", "", Some(120.0));
         let e = add(&lib, "e.jpg", "", Some(130.0));
         add(&lib, "f.jpg", "", Some(200.0));
@@ -270,7 +252,6 @@ mod tests {
     #[test]
     fn 名前が写しの形でもしきい値は下がらない() {
         let (_d, lib) = open();
-        // 30°差（0.866）。名前が写しの形でも、0.98 に届かなければ組にしない
         add(&lib, "abcde.jpg", "", Some(0.0));
         add(&lib, "abcde 2.jpg", "", Some(30.0));
         add(&lib, "18.png", "", Some(100.0));
@@ -308,7 +289,6 @@ mod tests {
         let search = Search::default();
         let r = find(&lib, &search, &[content()], &mut |_| search.cancel()).unwrap();
         assert!(r.is_none());
-        // 次の回は中止に左右されない
         let r = find(&lib, &search, &[content()], &mut |_| {}).unwrap();
         assert!(r.is_some());
     }
@@ -328,9 +308,6 @@ mod tests {
         assert_eq!((p.done, p.total), (10, 10));
     }
 
-    /// FR-611 の計測（2万枚で60秒以内）。features.db から読む時間も含める。
-    /// `cargo test --release 元が同じ画像の組の2万件の計測 -- --ignored --nocapture` で流す。
-    /// 768次元の乱数のベクトルに、100組の写し（少しずらしたベクトル）を混ぜる
     #[test]
     #[ignore]
     fn 元が同じ画像の組の2万件の計測() {

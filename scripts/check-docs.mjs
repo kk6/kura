@@ -1,13 +1,3 @@
-// ドキュメントがコードと食い違っていないかを機械的に調べる
-// - docs/design.md のトークンの表と src/styles/tokens.css の名前と値
-// - CLAUDE.md と README.md に書いた npm のコマンドが package.json にあるか
-// - Tauri のコマンド名が、Rust、src/mocks/ipc.ts、画面の invoke で揃っているか
-// - アプリのバージョンが package.json、Cargo.toml、tauri.conf.json とロックファイルで揃っているか
-// - 利用者向けの文書に書いたモデルの大きさ（約 N MB）が ml/model.json と合っているか
-// - 終わったフェーズ（要件定義書の9章の「（完了：<版>）」）の記述が、途中のまま残っていないか
-// - 検証のスキル（.claude/skills/verify-*）が CLAUDE.md と開発ガイドに載っているか
-// - docs/ の文書が、ほかの文書からリンクされているか
-// - ヘルプ（NFR-14）に入れる docs/user-guide.md の画像が docs/images/ にあるか。見出しへのリンクは src/help/guide.test.ts が見る
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,7 +8,6 @@ const problems = []
 
 const css = new Map([...read('src/styles/tokens.css').matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
 
-// 表の先頭の列が変数名の行だけを読む。値は、バッククォートの列か、レイアウトの表の「高さ 48px」の数値
 const doc = new Map()
 for (const line of read('docs/design.md').split('\n')) {
   const m = line.match(/^\|\s*`(--[\w-]+)`\s*\|(.*)\|\s*$/)
@@ -44,11 +33,9 @@ for (const file of ['CLAUDE.md', 'README.md']) {
   }
 }
 
-// Tauri のコマンド名。モックの開発サーバーは Rust を通らないので、モックだけが古いままでも e2e は通ってしまう
 const rust = new Set(
   read('src-tauri/src/main.rs')
     .match(/generate_handler!\[([^\]]*)\]/)[1]
-    // windows::show_board_window のようにモジュールの下にあるコマンドは、最後の名前だけを取る
     .match(/\w+(?=\s*(,|$))/g),
 )
 const mock = new Set(
@@ -69,7 +56,6 @@ for (const name of mock) if (!rust.has(name)) problems.push(`モックの ${name
 for (const name of rust) if (!mock.has(name)) problems.push(`Rust のコマンド ${name} のモックがない`)
 for (const name of invoked) if (!rust.has(name)) problems.push(`画面が呼ぶ ${name} が Rust のコマンドにない`)
 
-// バージョンは npm run version:set でそろえる（scripts/set_version.py）
 const lock = JSON.parse(read('package-lock.json'))
 const versions = {
   'package.json': JSON.parse(read('package.json')).version,
@@ -86,9 +72,6 @@ if (new Set(Object.values(versions)).size !== 1)
       .join('、')}`,
   )
 
-// モデルの大きさ。画面は model_size で数えるので、手で書いた文書だけがモデルの差し替えで古くなる。
-// ダウンロードする大きさ（archive があれば zip の大きさ）を MB に丸めて比べる。
-// 「ポーズのモデル」と書いた所はポーズの観点の大きさ、ほかの「モデル」は全体の大きさ
 const aspects = JSON.parse(read('ml/model.json')).aspects
 const mb = (files) => Math.round(files.reduce((s, f) => s + (f.archive?.size ?? f.size), 0) / 1e6)
 const total = mb(aspects.flatMap((a) => a.files))
@@ -100,7 +83,6 @@ for (const file of ['README.md', 'docs/user-guide.md', 'homepage/index.html']) {
   }
 }
 
-// フェーズを閉じたあとに残りやすい古い記述。フェーズを閉じるときに人が手で見直すのは漏れる
 const requirements = read('docs/requirements.md')
 const phases = [...requirements.matchAll(/^\d+\. \*\*フェーズ(\d+)：[^*]+\*\*(（完了：[\d.]+）)?$/gm)]
 const done = new Set(phases.filter((m) => m[2]).map((m) => m[1]))
@@ -120,7 +102,6 @@ if (listed.join() !== open.join())
     `README の「まだできないこと」のフェーズ（${listed.join('、') || 'なし'}）が、要件定義書の完了していないフェーズ（${open.join('、')}）と合わない`,
   )
 
-// 過ぎた版や終わったフェーズを期限にした記述
 const semver = (v) => v.split('.').reduce((n, x) => n * 1000 + Number(x), 0)
 const current = semver(versions['package.json'])
 for (const file of ['README.md', 'docs/requirements.md', 'docs/development.md']) {
@@ -133,14 +114,12 @@ for (const [line, n] of pending.matchAll(/^- \[ \] .*（[^）]*フェーズ(\d+)
   if (done.has(n)) problems.push(`未決事項の「${line.slice(6, 46)}…」の時期が、終わったフェーズ${n}になっている`)
 }
 
-// 検証のスキルは、CLAUDE.md の「検証のスキル」と開発ガイドの両方から使い方を知る
 for (const name of readdirSync('.claude/skills').filter((n) => n.startsWith('verify-'))) {
   for (const file of ['CLAUDE.md', 'docs/development.md']) {
     if (!read(file).includes(name)) problems.push(`検証のスキル ${name} が ${file} に載っていない`)
   }
 }
 
-// どこからもリンクされない文書は、役目を終えても気づかれずに残る。README.md はフォルダの名前で探す
 const markdown = execFileSync('git', ['ls-files', '*.md'], { encoding: 'utf8' }).split('\n').filter(Boolean)
 const texts = new Map(markdown.map((f) => [f, read(f)]))
 for (const file of markdown.filter((f) => f.startsWith('docs/'))) {
@@ -150,7 +129,6 @@ for (const file of markdown.filter((f) => f.startsWith('docs/'))) {
     problems.push(`${file} がどの文書からもリンクされていない（役目を終えたなら消す）`)
 }
 
-// ヘルプはビルドのときに docs/images/ の画像を入れる。ない画像はヘルプで欠ける
 const bundled = new Set(readdirSync('docs/images'))
 for (const [, name] of read('docs/user-guide.md').matchAll(/\]\(images\/([^)]+)\)/g)) {
   if (!bundled.has(name)) problems.push(`docs/user-guide.md の images/${name} が docs/images/ にない（ヘルプで欠ける）`)

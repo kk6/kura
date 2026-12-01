@@ -1,8 +1,6 @@
 import { expect, test, type Page } from './fixtures'
 import { thumb } from './gallery-helpers'
 
-// 骨格の重ね表示（FR-606）。モック（src/mocks/ipc.ts の imagePose）は、id を4で割って1余れば1人、3余れば2人の骨格を返し、
-// 2余れば関節が足りない、割り切れれば人物なし。20枚のうち最後の3枚は未計算
 const zoom = (page: Page) => page.getByRole('region', { name: '拡大表示' })
 const toggle = (page: Page) => page.locator('.gallery__toolbar').getByRole('button', { name: '骨格を重ねる' })
 const overlay = (page: Page) => zoom(page).locator('.zoom__pose')
@@ -29,7 +27,6 @@ async function open(page: Page, similarity: boolean) {
   await page.getByRole('combobox', { name: '並べ替え' }).selectOption({ label: 'ファイル名' })
 }
 
-// 骨格の SVG が画像とぴったり重なっている
 async function expectAligned(page: Page) {
   const [img, svg] = await Promise.all([zoom(page).getByRole('img').boundingBox(), overlay(page).boundingBox()])
   for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(img![k] - svg![k])).toBeLessThan(1)
@@ -43,7 +40,6 @@ test('ポーズのある画像で「骨格を重ねる」を押すと、全員�
 }) => {
   await open(page, true)
   await thumb(page, 1).dblclick()
-  // 初期値は OFF
   await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false')
   await expect(overlay(page)).toHaveCount(0)
   await page.screenshot({ path: 'test-results/pose-off.png' })
@@ -51,11 +47,9 @@ test('ポーズのある画像で「骨格を重ねる」を押すと、全員�
   await toggle(page).click()
   await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true')
   await expectAligned(page)
-  // 17点のうちスコアの低い左耳は描かない
   expect(await joints(page)).toBe(16)
   await page.screenshot({ path: 'test-results/pose-on.png' })
 
-  // 拡大して動かしても、骨格は画像に重なったまま
   const plus = page.locator('.gallery__toolbar').getByRole('button', { name: '拡大' })
   await plus.click()
   await plus.click()
@@ -68,7 +62,6 @@ test('ポーズのある画像で「骨格を重ねる」を押すと、全員�
   await expectAligned(page)
   await page.screenshot({ path: 'test-results/pose-zoomed.png' })
 
-  // 次の画像（関節が足りない）では切り替えが出ず、2人の画像に移ると ON のまま全員分が出る
   await page.keyboard.press('ArrowRight')
   await expect(zoom(page).getByRole('img')).toHaveAccessibleName('ref_00002.jpg')
   await expect(toggle(page)).toHaveCount(0)
@@ -79,7 +72,6 @@ test('ポーズのある画像で「骨格を重ねる」を押すと、全員�
   expect(await joints(page)).toBe(32)
   await page.screenshot({ path: 'test-results/pose-two.png' })
 
-  // もう一度押すと消える
   await toggle(page).click()
   await expect(overlay(page)).toHaveCount(0)
 })

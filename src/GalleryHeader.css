@@ -32,7 +32,6 @@
   font-weight: var(--font-weight-bold);
 }
 
-/* ライブラリのメニュー。枠を付けず、ロゴの下の小さな文字に見せる */
 .gallery__library {
   max-width: 100%;
   padding: 0;
@@ -43,7 +42,6 @@
   cursor: pointer;
 }
 
-/* ボタンと処理中の表示を同じ場所に重ねる */
 .gallery__import {
   display: grid;
 }
@@ -63,7 +61,6 @@
   visibility: hidden;
 }
 
-/* 取り込みと差分検出の間に、取り込みのボタンの代わりに出す */
 .gallery__busy {
   justify-content: flex-end;
   display: inline-flex;
@@ -84,7 +81,6 @@
   }
 }
 
-/* 「画像で探す」（FR-608）。ファイルをドラッグしている間だけ、選んだサムネイルと同じ枠で落とし先を示す */
 .search-by-image {
   flex: none;
 }

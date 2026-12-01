@@ -1,6 +1,5 @@
 import type { Image } from './galleryTypes'
 
-// 並べ替え（FR-506）。2万枚でも数十ミリ秒で済むので、DB に問い合わせ直さず画面側で並べる
 export const SORTS = {
   imported: '取り込み日',
   name: 'ファイル名',
@@ -10,7 +9,6 @@ export const SORTS = {
 
 export type SortKey = keyof typeof SORTS
 
-// Finder と同じく、ファイル名の中の数字は数の大きさで比べる
 const collator = new Intl.Collator('ja', { numeric: true })
 
 const byImported = (a: Image, b: Image) => b.imported_at - a.imported_at || b.id - a.id

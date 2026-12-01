@@ -5,14 +5,12 @@ const size = (width: number, height: number) => ({ width, height })
 
 describe('layout', () => {
   test('画像を並び順のとおりに、一番短い列へ順に置く', () => {
-    // 幅 100 の列が3つ（100*3 + 間隔10*2 = 320）
     const l = layout([size(100, 300), size(100, 100), size(100, 100), size(100, 100), size(100, 50)], 320, 100, 10)
 
     expect(l.columnWidth).toBe(100)
     expect([...l.x]).toEqual([0, 110, 220, 110, 220])
     expect([...l.y]).toEqual([0, 0, 0, 110, 110])
     expect(l.columns).toEqual([[0], [1, 3], [2, 4]])
-    // 一番下は 1列目の 300（間隔は数えない）
     expect(l.height).toBe(300)
   })
 
@@ -38,7 +36,6 @@ describe('layout', () => {
   })
 
   test('区切りがあれば、区切りごとに見出しの行を置き、その下から全部の列を同じ高さで始める', () => {
-    // 2列。1つ目の組は 0〜2、2つ目の組は 3〜4。見出しの行の高さは 40
     const l = layout([size(100, 300), size(100, 100), size(100, 100), size(100, 100), size(100, 100)], 210, 100, 10, {
       starts: [0, 3],
       header: 40,
@@ -52,7 +49,6 @@ describe('layout', () => {
 })
 
 describe('visible', () => {
-  // 1列に高さ 100 の画像を10枚、間隔 10 で並べる。i 番目は y = 110i から 110i + 100
   const l = layout(
     Array.from({ length: 10 }, () => size(100, 100)),
     100,
@@ -79,13 +75,11 @@ describe('visible', () => {
 
   test('列ごとに探して、すべての列の画像を返す', () => {
     const two = layout([size(1, 1), size(1, 2), size(1, 1), size(1, 1)], 210, 100, 10)
-    // 列0：0（0〜100）、2（110〜210）。列1：1（0〜200）、3（210〜310）
     expect(visible(two, 150, 205).sort()).toEqual([1, 2])
   })
 })
 
 describe('neighbor', () => {
-  // 列は [0], [1, 3], [2, 4]
   const l = layout([size(100, 300), size(100, 100), size(100, 100), size(100, 100), size(100, 50)], 320, 100, 10)
 
   test('左右は並び順の前後に移り、端では止まる', () => {
@@ -104,7 +98,6 @@ describe('neighbor', () => {
 })
 
 describe('within', () => {
-  // 幅 100 の列が3つ。0: (0,0)-(100,300)、1: (110,0)-(210,100)、2: (220,0)-(320,100)、3: (110,110)-(210,210)、4: (220,110)-(320,160)
   const l = layout([size(100, 300), size(100, 100), size(100, 100), size(100, 100), size(100, 50)], 320, 100, 10)
 
   test('範囲に一部でもかかる画像を、並び順で返す', () => {

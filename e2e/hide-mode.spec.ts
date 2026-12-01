@@ -2,8 +2,6 @@ import { expect, test } from './fixtures'
 import { boardWith, box, emit, stored } from './board-helpers'
 import { openGallery, thumb, thumbs } from './gallery-helpers'
 
-// 隠す印と隠すモード（FR-513）。モードの切り替えは、メニューバーの「隠すモード」を選んだ後に Rust が送る hide-mode を真似る
-
 test('隠す印を付けた画像は、隠すモードの間は一覧と件数から外れ、隠している枚数がステータスバーに出る', async ({
   page,
 }) => {
@@ -14,7 +12,6 @@ test('隠す印を付けた画像は、隠すモードの間は一覧と件数�
   const total = await thumbs(page).count()
   await expect(status).toContainText('2000枚')
 
-  // 右クリックで1枚、詳細パネルでもう1枚に印を付ける
   await thumb(page, 2).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'NSFWとしてマークする' }).click()
   await thumb(page, 3).click()
@@ -31,7 +28,6 @@ test('隠す印を付けた画像は、隠すモードの間は一覧と件数�
   await expect(detail).toContainText('画像を選ぶと、ここに詳細が出ます')
   await page.screenshot({ path: 'test-results/hide-mode.png' })
 
-  // モードを切ると戻り、印を外せる
   await emit(page, 'hide-mode', false)
   await expect(thumb(page, 2)).toHaveCount(1)
   await expect(status).toContainText('2000枚')
@@ -51,7 +47,6 @@ test('隠すモードの間、ボードの印の付いた画像は同じ位置�
   const before = await stored(page)
   const first = canvas.locator(`[data-id="${before.items[0].id}"]`)
   const place = await box(first)
-  // ギャラリーで1枚目に印を付けたことにする。開いているボードは images-changed で引き直す
   await page.evaluate(() => {
     const data = JSON.parse(sessionStorage.getItem('mock.boards')!)
     data.boards[0].items[0].source.hidden = true
@@ -96,7 +91,6 @@ test('隠すモードの間、印の付いた画像は似た画像を探した�
   await expect(page.getByRole('contentinfo')).toContainText('差分を反映')
   const detail = page.getByRole('complementary', { name: '詳細' })
 
-  // 2 に印を付けてから 1 で似た画像を探す。モックの組は 1〜2、3〜5、6〜7
   await thumb(page, 2).click()
   await detail.getByRole('button', { name: 'NSFWとしてマークする' }).click()
   await thumb(page, 1).click()
@@ -108,7 +102,6 @@ test('隠すモードの間、印の付いた画像は似た画像を探した�
   await expect(thumb(page, 3)).toHaveCount(1)
   await page.locator('.gallery__toolbar').getByRole('button', { name: '閉じる', exact: true }).click()
 
-  // 1 と 2 の組は1枚になるので出さない
   await emit(page, 'find-origin-groups')
   await expect(page.locator('.list__section')).toHaveCount(2)
   await expect(thumb(page, 1)).toHaveCount(0)

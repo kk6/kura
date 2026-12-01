@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { openGallery, settingsKind } from './gallery-helpers'
 
-// 設定から「管理情報をインポート…」で path のファイルを選ぶ（FR-107）。モックのファイル選択は mock.openPath を返す
 async function pick(page: Page, path: string) {
   await page.evaluate((path) => sessionStorage.setItem('mock.openPath', path), path)
   await page.getByRole('button', { name: '設定' }).click()
@@ -15,7 +14,6 @@ test('選んだ管理情報の日時と枚数を確かめてからインポー�
   page.on('console', (m) => logs.push(m.text()))
   await openGallery(page)
   const status = page.getByRole('contentinfo')
-  // 絞り込んでおく。作り直した画面は絞り込みのない状態で始まる
   await page
     .getByRole('navigation', { name: 'サイドバー' })
     .getByRole('button', { name: /^あおり/ })
@@ -29,7 +27,6 @@ test('選んだ管理情報の日時と枚数を確かめてからインポー�
   await expect(confirm.getByRole('status')).toHaveCount(0)
   await page.screenshot({ path: 'test-results/restore-confirm.png' })
 
-  // 戻すとボードを閉じてから戻し、ギャラリーを作り直す。開き直した後に差分を確かめる
   await confirm.getByRole('button', { name: 'インポート' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect

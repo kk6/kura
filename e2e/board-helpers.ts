@@ -1,7 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-// ボードのキャンバスの e2e で使う操作
-
 export type TauriWindow = { __TAURI_INTERNALS__: { invoke(cmd: string, args?: unknown): Promise<unknown> } }
 export type Geometry = { x: number; y: number; width: number; height: number; scale: number; stack_order: number }
 export type Stored = {
@@ -20,7 +18,6 @@ export const emit = (page: Page, event: string, payload: unknown = null) =>
     [event, payload] as const,
   )
 
-// ギャラリーの先頭から count 枚を新しいボードに追加し、ボードの画面を開いて選択を外す
 export async function boardWith(page: Page, count: number) {
   await page.goto('/')
   await page.getByRole('button', { name: /Kura ライブラリ/ }).click()
@@ -34,7 +31,6 @@ export async function boardWith(page: Page, count: number) {
   const canvas = page.getByRole('main', { name: /キャンバス/ })
   const items = canvas.getByRole('img')
   await expect(items).toHaveCount(count)
-  // 追加の後の全体表示が保存されてから始める。途中で保存が重なると、保存された値を比べにくい
   await expect.poll(async () => (await stored(page)).viewport).toBeTruthy()
   await expect(page.getByRole('status')).toHaveText('保存済み')
   const area = (await canvas.boundingBox())!

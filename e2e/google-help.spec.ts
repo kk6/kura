@@ -2,9 +2,6 @@ import { expect, test } from './fixtures'
 import { emit } from './board-helpers'
 import { openGallery, thumb } from './gallery-helpers'
 
-// Google 画像検索（FR-612）とヘルプ（NFR-14）。本物のブラウザとクリップボードとメニューバーは実アプリで確かめる。
-// ここでは、Rust に頼む操作と、画面の表示を確かめる
-
 test('元URLのある画像は Google レンズの URL での検索を開き、ない画像はコピーして ⌘V を促す（FR-612）', async ({
   page,
 }) => {
@@ -24,7 +21,6 @@ test('元URLのある画像は Google レンズの URL での検索を開き、�
     ])
   await expect(page.getByRole('contentinfo')).not.toContainText('コピー')
 
-  // 拡大表示の右クリックからも同じ。元URLのない画像はクリップボードに写す
   opened.length = 0
   await thumb(page, 2).dblclick()
   await page
@@ -36,7 +32,6 @@ test('元URLのある画像は Google レンズの URL での検索を開き、�
   await expect(page.getByRole('contentinfo')).toContainText('画像をコピーしました。開いたページで ⌘V を押してください')
   await page.keyboard.press('Space')
 
-  // メニューバーの項目は1枚を選んでいるときだけ効く。複数のときは何もしない
   opened.length = 0
   await emit(page, 'search-google')
   await expect.poll(() => opened).toEqual(['clipboard: 2', 'browser: https://lens.google.com/'])
@@ -73,7 +68,6 @@ test('ヘルプのウインドウに docs/user-guide.md の見出しと画像を
 }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  // 外へ通信しないこと：アプリに入れたもの（開発サーバー）以外には頼まない
   const outside: string[] = []
   page.on('request', (r) => !r.url().startsWith('http://localhost:5173') && outside.push(r.url()))
   await page.goto('/?help')
@@ -92,7 +86,6 @@ test('ヘルプのウインドウに docs/user-guide.md の見出しと画像を
   await expect(help.getByRole('heading', { name: 'キーボードショートカット' })).toBeInViewport()
   await page.screenshot({ path: 'test-results/help-anchor.png' })
 
-  // 外へのリンクはヘルプのウインドウで開かず、既定のブラウザに渡す。相対リンクは GitHub の URL にする
   const browser: string[] = []
   page.on('console', (m) => m.text().startsWith('browser:') && browser.push(m.text()))
   await help.getByRole('link', { name: 'Unsplash' }).click()

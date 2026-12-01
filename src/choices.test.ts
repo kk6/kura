@@ -74,7 +74,6 @@ describe('candidates', () => {
 
 describe('tagsByName', () => {
   it('入力した文字を名前に含むタグだけを、大文字・小文字と正規化の違いを無視して元の順で返す', () => {
-    // 'ポ' を濁点の結合文字（NFD）で書いても、NFC の名前に当たる
     expect(tagsByName(TAGS, 'ホ\u309Aーズ'.normalize('NFD'), new Set()).map((t) => t.id)).toEqual([2])
     expect(tagsByName(TAGS, ' oSe ', new Set()).map((t) => t.id)).toEqual([1])
     expect(tagsByName(TAGS, 'り', new Set()).map((t) => t.id)).toEqual([2, 3])
@@ -199,7 +198,6 @@ describe('filterCandidates', () => {
       { kind: 'category', id: 2, label: 'ポーズ / 座り' },
       { kind: 'tag', id: 10, label: '座り込み' },
     ])
-    // 親の名前で探すと子も出す
     expect(filterCandidates(categories, tags, 'ポーズ', NO_FILTER).map((c) => c.id)).toEqual([1, 2])
     expect(filterCandidates(categories, tags, '  ', NO_FILTER)).toEqual([])
   })
@@ -230,7 +228,6 @@ describe('filterCandidates', () => {
 })
 
 describe('moveActive', () => {
-  // 候補が3件。-1 は入力した文字そのもの
   const move = (key: string, active: number, shift = false) => moveActive(key, shift, active, 3)
 
   test('上下キーは入力した文字と候補を巡る', () => {

@@ -27,7 +27,6 @@ test('一覧と拡大表示の右クリックで同じメニューが出て、�
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(finder).toEqual(['finder: 2'])
 
-  // 拡大表示の画像の上でも同じ項目。既定の動き（標準のメニュー）は止める
   await thumb(page, 3).dblclick()
   const zoom = page.getByRole('region', { name: '拡大表示' })
   const prevented = zoom.evaluate(
@@ -41,7 +40,6 @@ test('一覧と拡大表示の右クリックで同じメニューが出て、�
   await expect(menuItems(page)).toHaveText(expected)
   await page.screenshot({ path: 'test-results/zoom-context-menu.png' })
 
-  // 押すと詳細パネルのボタンと同じ結果になる
   await page.getByRole('menuitem', { name: 'ゴミ箱へ移す' }).click()
   await expect(page.getByRole('contentinfo')).toContainText('完了：ゴミ箱へ移した 1枚')
   await expect(thumb(page, 3)).toHaveCount(0)
@@ -68,7 +66,6 @@ test('ゴミ箱と見つからない画像では、その画面の操作だけ�
   await openGallery(page)
   const sidebar = page.getByRole('navigation', { name: 'サイドバー' })
   const status = page.getByRole('contentinfo')
-  // 詳細パネルを閉じていても、右クリックから確認が出る
   await page.keyboard.press('Meta+i')
   await expect(page.getByRole('complementary', { name: '詳細' })).toHaveCount(0)
 
@@ -105,7 +102,6 @@ test('右クリックの「1つ上のカテゴリへ移す」で、それぞれ�
   const up = page.getByRole('menuitem', { name: '1つ上のカテゴリへ移す' })
   const status = page.getByRole('contentinfo')
 
-  // ref_00002 は ポーズ / 座り、ref_00010 は 服飾 / 制服。揃っていなければ、それぞれの1つ上へ移す
   await thumb(page, 2).click()
   await thumb(page, 10).click({ modifiers: ['Meta'] })
   await thumb(page, 10).click({ button: 'right' })
@@ -117,7 +113,6 @@ test('右クリックの「1つ上のカテゴリへ移す」で、それぞれ�
   await thumb(page, 10).click()
   await expect(category).toHaveValue('服飾')
 
-  // 一番上の階層（ref_00010 は服飾になった）と未分類（ref_00001）の画像では押せない
   await thumb(page, 10).click({ button: 'right' })
   await expect(up).toBeDisabled()
   await page.keyboard.press('Escape')
@@ -137,14 +132,12 @@ test('右クリックの「カテゴリを変える…」で、既存のカテ�
   const status = page.getByRole('contentinfo')
   const sidebar = page.getByRole('navigation', { name: 'サイドバー' })
 
-  // 既存のカテゴリ：詳細パネルと同じ欄で名前で絞り込み、Enter で移す
   await thumb(page, 3).click()
   await thumb(page, 4).click({ modifiers: ['Shift'] })
   await thumb(page, 4).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'カテゴリを変える…' }).click()
   const dialog = page.getByRole('dialog', { name: '2枚の画像のカテゴリを変える' })
   const target = dialog.getByRole('combobox', { name: '移す先' })
-  // 開くと移す先の欄に入り、すべての候補を出す
   await expect(dialog.getByRole('listbox', { name: 'カテゴリ' }).getByRole('option')).toHaveCount(7)
   await page.screenshot({ path: 'test-results/category-dialog-list.png' })
   await target.fill('背景')
@@ -156,7 +149,6 @@ test('右クリックの「カテゴリを変える…」で、既存のカテ�
   await thumb(page, 3).click()
   await expect(category).toHaveValue('背景')
 
-  // 新しいカテゴリ：作れない名前は欄の下にエラーを出し、ダイアログを残す
   await thumb(page, 6).dblclick()
   await page
     .getByRole('region', { name: '拡大表示' })

@@ -38,7 +38,6 @@ test('一番下までスクロールしても、表示範囲のサムネイル�
 
   await list.evaluate((el) => (el.scrollTop = el.scrollHeight))
 
-  // 一覧の枠の中に見えているサムネイルの数
   const inView = () =>
     list.evaluate((el) => {
       const box = el.getBoundingClientRect()
@@ -61,16 +60,19 @@ test('詳細パネルでタグやメモを変えても一覧のスクロール�
   const scrolled = () => list.evaluate((el) => el.scrollTop)
   await expect.poll(scrolled).toBe(3000)
 
-  // 一覧の枠の中ほどに見えているサムネイルを選ぶ
-  const at = await list.evaluate((el) => {
-    const box = el.getBoundingClientRect()
-    const img = Array.from(el.querySelectorAll('img')).find((i) => {
-      const r = i.getBoundingClientRect()
-      return r.top > box.top + 100 && r.bottom < box.bottom - 100
-    })!
-    const r = img.getBoundingClientRect()
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-  })
+  const middle = () =>
+    list.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const img = Array.from(el.querySelectorAll('img')).find((i) => {
+        const r = i.getBoundingClientRect()
+        return r.top > box.top + 100 && r.bottom < box.bottom - 100
+      })
+      if (!img) return null
+      const r = img.getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    })
+  await expect.poll(middle).not.toBeNull()
+  const at = (await middle())!
   await page.mouse.click(at.x, at.y)
   await expect(detail.getByRole('heading')).not.toHaveText(/枚を選んでいます/)
 
@@ -105,7 +107,6 @@ test('スライダーでサムネイルを小さくすると列が増え、大�
   await expect(slider).toHaveValue('100')
   await expect.poll(() => columnCount(page)).toBe(small)
 
-  // 左右のアイコンは1段（10px）ずつ小さく・大きくする。最小では小さくするボタンを押せない
   const smaller = page.getByRole('button', { name: 'サムネイルを小さくする' })
   const larger = page.getByRole('button', { name: 'サムネイルを大きくする' })
   await expect(smaller).toBeDisabled()
@@ -114,7 +115,6 @@ test('スライダーでサムネイルを小さくすると列が増え、大�
   await smaller.click()
   await expect(slider).toHaveValue('100')
 
-  // 拡大表示の間は、見えないサムネイルの大きさを変えないよう、スライダーとアイコンを隠す
   await thumbs(page).first().dblclick()
   await expect(page.getByRole('region', { name: '拡大表示' })).toBeVisible()
   await expect(slider).toHaveCount(0)
@@ -132,7 +132,6 @@ test('並べ替えを変えると並び順が変わる', async ({ page }) => {
   await expect.poll(first).toBe('ref_00001.jpg')
 
   await sort.selectOption({ label: '評価' })
-  // 評価5（i % 6 === 5）の中で取り込み日が一番新しい画像
   await expect.poll(first).not.toBe('ref_00001.jpg')
 
   await sort.selectOption({ label: 'ランダム' })

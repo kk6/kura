@@ -6,7 +6,6 @@
   background: var(--color-surface);
 }
 
-/* 先頭の見出しは、1枚のときのプレビューと上端をそろえる */
 .gallery__detail > .detail__name:first-child {
   margin-top: 0;
 }
@@ -83,7 +82,6 @@
   margin: 0;
 }
 
-/* 項目の見出しは値の上に置き、項目の間に線を引く */
 .detail__fields dt {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
@@ -97,7 +95,6 @@
   overflow-wrap: anywhere;
 }
 
-/* 元URL（FR-208）。ボタンの見た目を消して、下線付きのリンクにする */
 .detail__link {
   padding: 0;
   border: none;
@@ -123,7 +120,6 @@
   resize: vertical;
 }
 
-/* 入力のエラーは、入力欄の枠をキーボードの枠と同じ太さのエラーの色にする（docs/design.md「状態の表示」） */
 .detail__memo--error {
   border: var(--focus-ring);
   border-color: var(--color-error);
@@ -174,7 +170,6 @@
   gap: var(--space-3);
 }
 
-/* 「似た画像を探す」を押せない理由 */
 .detail__hint {
   margin: var(--space-3) 0 0;
   font-size: var(--font-size-sm);

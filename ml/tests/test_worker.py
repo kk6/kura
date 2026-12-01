@@ -18,7 +18,6 @@ ASPECTS = json.loads(MANIFEST.read_text())["aspects"]
 
 
 def write_fake_model(path: Path, dim: int) -> None:
-    """本物と同じ入出力の名前と形を持つ小さな ONNX（画素の平均を dim 次元へ線形に写す）。"""
     rng = np.random.default_rng(0)
     w = numpy_helper.from_array(rng.standard_normal((3, dim)).astype(np.float32), "w")
     b = numpy_helper.from_array(rng.standard_normal(dim).astype(np.float32), "b")
@@ -117,7 +116,6 @@ def write_fake_pose(path: Path, channels=(1 / 3, 1 / 3, 1 / 3)) -> None:
 
 
 POSE = next(a for a in ASPECTS if a["aspect"] == "pose")
-# 試しの画像は 320×240。人物の検出の入力（416×416）へは 1.3 倍で写る
 RATIO = 416 / 320
 
 
@@ -126,7 +124,7 @@ def write_models(d: Path, dets=((40, 30, 100, 200, 0.9),), channels=None) -> Pat
     for a in ASPECTS:
         if a["kind"] == "vector" and a["files"]:
             write_fake_model(d / a["files"][0]["name"], a["dim"])
-    detector, pose = POSE["files"]  # 人物の検出、骨格の順
+    detector, pose = POSE["files"]
     write_fake_detector(
         d / detector["name"], [[*(v * RATIO for v in b[:4]), b[4]] for b in dets]
     )
@@ -146,7 +144,6 @@ def write_image(path: Path, seed: int) -> Path:
 
 
 def write_halves(path: Path) -> Path:
-    """左半分が白、右半分が黒の 320×240。"""
     a = np.zeros((240, 320, 3), dtype=np.uint8)
     a[:, :160] = 255
     Image.fromarray(a).save(path)
@@ -270,8 +267,6 @@ def test_returns_unit_vector_of_dim_per_aspect(worker, tmp_path):
 
 
 def test_3a_aspects_keep_values_from_before_pose(worker, tmp_path):
-    # 3a のワーカー（protocol 1）で同じ偽のモデルと画像から出した値。
-    # 画像は可逆の PNG にして、デコードの違いを入れない
     worker.read()
     f = worker.ask(1, write_image(tmp_path / "a.png", 1), ["content", "composition"])[
         "features"
@@ -307,7 +302,6 @@ def test_pose_only_request_does_not_run_vector_models(model_dir, tmp_path, monke
     aspects = kura_worker.start(MANIFEST, model_dir, ALL)
     img = kura_worker.load(write_halves(tmp_path / "a.png"))
     assert set(kura_worker.compute(aspects, img, ["pose"])) == {"pose"}
-    # 人物の検出と骨格の2つ（どちらも入力の名前は input）。内容のモデル（pixel_values）は呼ばない
     assert calls == ["input", "input"]
 
 
@@ -353,7 +347,6 @@ def test_pose_none_when_no_person_box(tmp_path):
 
 
 def test_pose_few_when_no_person_has_enough_joints(tmp_path):
-    # 黒い右半分の人物は、どの関節のスコアも0以下
     pose = ask_pose(
         tmp_path, [(200, 30, 260, 200, 0.9)], write_halves(tmp_path / "a.png")
     )
@@ -394,7 +387,6 @@ def test_pose_ignores_boxes_below_score_threshold(tmp_path):
 
 
 def test_pose_coordinates_are_divided_by_long_side(tmp_path):
-    # 偽の骨格のモデルは17点とも枠の中心に置く。中心 (70, 115) を長い辺 320 で割る
     pose = ask_pose(
         tmp_path, [(40, 30, 100, 200, 0.9)], write_halves(tmp_path / "a.png")
     )

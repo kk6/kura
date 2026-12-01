@@ -48,13 +48,11 @@ button {
     transform var(--duration-fast) ease-out;
 }
 
-/* アイコンだけのボタン（docs/design.md「アイコン」） */
 .button--icon {
   width: var(--size-control);
   padding: 0;
 }
 
-/* 押した手応えを返す（docs/design.md「動き」）。押せないボタンは変えない */
 .button:enabled:hover {
   background: var(--color-raise);
 }
@@ -64,7 +62,6 @@ button {
   transform: scale(var(--motion-press));
 }
 
-/* 押して開いている状態のボタン（設定のページを開いている間の歯車） */
 .button[aria-pressed='true'] {
   background: var(--color-selected);
 }
@@ -91,13 +88,11 @@ button {
   background: var(--color-raise);
 }
 
-/* エラーの枠にフォーカスの黒い枠を重ねると二重の太い枠になる。文字のカーソルで選ばれていることはわかる（docs/design.md「状態の表示」） */
 input[aria-invalid='true']:focus-visible,
 textarea[aria-invalid='true']:focus-visible {
   outline: none;
 }
 
-/* 動きを減らす設定では、処理中のアイコンも含めてどの動きも止める。背景の色はすぐ切り替える */
 @media (prefers-reduced-motion: reduce) {
   * {
     transition-duration: 0s !important;
@@ -109,7 +104,6 @@ textarea[aria-invalid='true']:focus-visible {
   }
 }
 
-/* スクロールバー（docs/design.md「スクロールバー」）。OS の初期の太い灰色のバーは、画像の横で目立ちすぎるため */
 ::-webkit-scrollbar {
   width: var(--size-scrollbar);
   height: var(--size-scrollbar);
@@ -129,7 +123,6 @@ textarea[aria-invalid='true']:focus-visible {
   background: var(--color-text-faint);
 }
 
-/* ポップオーバーのメニュー（ボードの操作、画像の右クリック）。開く側が top と left を決める */
 .menu {
   position: fixed;
   inset: auto;
@@ -138,7 +131,6 @@ textarea[aria-invalid='true']:focus-visible {
   border: var(--border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  /* 低いウィンドウでは、ウィンドウに収まる高さにしてメニューの中をスクロールさせる。下の項目まで押せるように */
   max-height: calc(100vh - var(--space-1));
   overflow-y: auto;
 }
@@ -148,7 +140,6 @@ textarea[aria-invalid='true']:focus-visible {
   flex-direction: column;
 }
 
-/* 縮めて収めると項目が押せない高さになるので、縮めずにスクロールさせる */
 .menu > * {
   flex-shrink: 0;
 }
@@ -185,8 +176,6 @@ textarea[aria-invalid='true']:focus-visible {
   color: var(--color-text-faint);
 }
 
-/* 2つの文字の下を、黒いつまみが選んだ側へ滑るスイッチ。サイドバーのタグの AND と OR、設定のページの オフ と オン で使う。
-   四角いタグと見分けられるよう両端を丸くする */
 .switch {
   position: relative;
   display: inline-grid;
@@ -236,7 +225,6 @@ textarea[aria-invalid='true']:focus-visible {
   transform: scale(var(--motion-press));
 }
 
-/* 設定のページの ON/OFF のトグル（docs/design.md「設定のページ」）。字は入れず、ON は黒、OFF はグレーの土台に白いつまみ */
 .toggle {
   position: relative;
   flex-shrink: 0;
@@ -283,7 +271,6 @@ textarea[aria-invalid='true']:focus-visible {
   background: var(--color-selected);
 }
 
-/* ギャラリーのサムネイルの大きさと、ボードの不透明度で使う */
 .slider {
   width: var(--size-progress-bar);
   height: var(--size-control);
@@ -293,7 +280,6 @@ textarea[aria-invalid='true']:focus-visible {
   background: none;
 }
 
-/* OS の初期のつまみは丸く影が付くので、進み具合のバーと同じ細い溝と黒い四角にする（docs/design.md「スライダー」） */
 .slider::-webkit-slider-runnable-track {
   height: var(--size-progress);
   background: var(--color-line);

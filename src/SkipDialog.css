@@ -15,7 +15,6 @@
   animation: dialog-in var(--duration-base) ease-out;
 }
 
-/* 開くときだけ動かす。閉じるときはすぐ消す（docs/design.md「動き」） */
 @keyframes dialog-in {
   from {
     opacity: 0;
@@ -23,7 +22,6 @@
   }
 }
 
-/* 背後の参考画像の色の見え方を変えないよう、幕は付けない */
 .dialog::backdrop {
   background: none;
 }
@@ -50,7 +48,6 @@
   align-items: center;
   gap: var(--space-1);
   color: var(--color-text-sub);
-  /* 初期のチェックの青を使わず、黒にする */
   accent-color: var(--color-text);
 }
 
@@ -80,8 +77,6 @@
   overflow-wrap: anywhere;
 }
 
-/* 設定のページの区切りの見出し */
-/* ボタンや進み具合のバーを横に並べる */
 .dialog__row {
   display: flex;
   align-items: center;
@@ -94,12 +89,10 @@
   font-weight: var(--font-weight-bold);
 }
 
-/* 重複の行の「整理…」（FR-109）。理由の右端に寄せる */
 .skip__action {
   margin-left: auto;
 }
 
-/* 重複の整理（FR-109）の、残す場所の選択肢。名前の下にパスを出す */
 .tidy__choices {
   display: flex;
   flex-direction: column;

@@ -7,8 +7,6 @@ import './SearchBox.css'
 
 const KIND = { category: 'カテゴリ', tag: 'タグ' }
 
-// 検索バー（FR-504）。入力した文字でファイル名、メモ、タグ名、カテゴリ名を絞り込み、名前の合うカテゴリとタグを候補に出す。
-// 候補を選ぶとそのカテゴリかタグで絞り込み、入力した文字は消す（ファイル名やメモで同じ文字を含む画像まで出さないため）
 export default function SearchBox({
   filter,
   categories,
@@ -21,7 +19,6 @@ export default function SearchBox({
   onFilter: (filter: Filter) => void
 }) {
   const [focused, setFocused] = useState(false)
-  // 候補のうちキーボードで選んでいるもの。-1 は入力した文字そのもの
   const [active, setActive] = useState(-1)
   const listId = useId()
   const shown = focused ? filterCandidates(categories, tags, filter.text, filter) : []

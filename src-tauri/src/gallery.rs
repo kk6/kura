@@ -7,7 +7,6 @@ use serde::Serialize;
 use crate::category;
 use crate::library::{err, Library};
 
-/// 一覧に並べる画像1枚分。並べ替え（FR-506）は画面側で行うので、それに要る項目も含める
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Image {
     pub id: i64,
@@ -19,10 +18,8 @@ pub struct Image {
     pub category_id: Option<i64>,
     pub rating: i64,
     pub imported_at: i64,
-    /// 絞り込み（FR-504）を画面側で行うため、メモとタグの id も一覧に含める
     pub memo: String,
     pub tags: Vec<i64>,
-    /// 隠す印（FR-513）。隠すモードの間に出さないのは画面側
     pub hidden: bool,
 }
 
@@ -32,7 +29,6 @@ pub struct Category {
     pub name: String,
     pub parent_id: Option<i64>,
     pub collapsed: bool,
-    /// 読み仮名（FR-418）。ひらがなで、空なら付けていない
     pub reading: String,
 }
 
@@ -40,11 +36,9 @@ pub struct Category {
 pub struct Tag {
     pub id: i64,
     pub name: String,
-    /// 読み仮名（FR-418）。ひらがなで、空なら付けていない
     pub reading: String,
 }
 
-/// ギャラリー画面の一覧とサイドバーに出すもの（FR-501、FR-503）
 #[derive(Debug, Serialize)]
 pub struct Gallery {
     pub images: Vec<Image>,
@@ -54,7 +48,6 @@ pub struct Gallery {
 
 pub fn load(lib: &Library) -> Result<Gallery, String> {
     let conn = &lib.conn;
-    // ゴミ箱の画像（FR-511）と見つからない画像（FR-104）は一覧に出さない
     let images = images(lib, "deleted_at IS NULL AND missing_at IS NULL ORDER BY id")?;
     let categories = conn
         .prepare(
@@ -93,12 +86,10 @@ pub fn load(lib: &Library) -> Result<Gallery, String> {
     })
 }
 
-/// ゴミ箱の画像（FR-511）。削除した新しい順に並べる
 pub fn trash(lib: &Library) -> Result<Vec<Image>, String> {
     images(lib, "deleted_at IS NOT NULL ORDER BY deleted_at DESC, id")
 }
 
-/// 差分検出（FR-104）で実ファイルが見つからなかった画像。見つからなくなった新しい順に並べる
 pub fn missing(lib: &Library) -> Result<Vec<Image>, String> {
     images(
         lib,
@@ -151,19 +142,14 @@ fn images(lib: &Library, filter: &str) -> Result<Vec<Image>, String> {
 pub struct Source {
     pub image_url: Option<String>,
     pub page_url: Option<String>,
-    /// ブラウザで開ける URL。有効な掲載ページURLを優先し、なければ画像URL。どちらも開けない値なら None
     pub link: Option<String>,
 }
 
-/// 詳細パネル（FR-507）に出すもののうち、一覧の Image に含めていないもの
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Detail {
-    /// 実ファイルの絶対パス。拡大表示（FR-508）で元の画像を読む
     pub path: PathBuf,
     pub file_size: i64,
     pub source: Option<Source>,
-    /// 「似た画像を探す」の基準にできる（similar::ready）。押す前に未計算を知らせるため。
-    /// 埋めるのは image_detail コマンドで、ここでは false にしておく
     pub similar: bool,
 }
 
@@ -206,7 +192,6 @@ pub fn detail(lib: &Library, id: i64) -> Result<Detail, String> {
     })
 }
 
-// ゴミ箱の画像は画面に出ないので、書き換えない
 fn update(lib: &Library, id: i64, column: &str, value: &dyn rusqlite::ToSql) -> Result<(), String> {
     let changed = lib
         .conn
@@ -221,12 +206,10 @@ fn update(lib: &Library, id: i64, column: &str, value: &dyn rusqlite::ToSql) -> 
     }
 }
 
-/// メモを保存する（FR-411）
 pub fn set_memo(lib: &Library, id: i64, memo: &str) -> Result<(), String> {
     update(lib, id, "memo", &memo)
 }
 
-/// 評価を保存する（FR-411）。0 は評価なし
 pub fn set_rating(lib: &Library, id: i64, rating: i64) -> Result<(), String> {
     if !(0..=5).contains(&rating) {
         return Err(format!("評価は0〜5で指定してください（{rating}）"));
@@ -234,7 +217,6 @@ pub fn set_rating(lib: &Library, id: i64, rating: i64) -> Result<(), String> {
     update(lib, id, "rating", &rating)
 }
 
-/// 隠す印を付け外しする（FR-513）。1枚でも見つからなければ、どの画像も変えない
 pub fn set_hidden(lib: &Library, ids: &[i64], hidden: bool) -> Result<(), String> {
     let tx = lib.conn.unchecked_transaction().map_err(err)?;
     for &id in ids {

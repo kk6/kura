@@ -7,8 +7,6 @@ import './SkipDialog.css'
 import './Classify.css'
 import './CategoryDialog.css'
 
-// 右クリックの「カテゴリを変える…」（FR-416）。既存のカテゴリは詳細パネルと同じ欄で選んですぐ移し、
-// 新しいカテゴリは名前と作る場所を入れて作ってから移す
 export default function CategoryDialog({
   selected,
   categories,
@@ -19,7 +17,6 @@ export default function CategoryDialog({
   selected: Image[]
   categories: Category[]
   onAssign: (ids: number[], category: number | null) => Promise<void>
-  // 作ったカテゴリの id を返す。名前の扱いと作れないときのエラーはサイドバーからの作成（FR-401）と同じ
   onCreate: (parent: number | null, name: string) => Promise<number>
   onClose: () => void
 }) {
@@ -30,7 +27,6 @@ export default function CategoryDialog({
   const [error, setError] = useState<string | null>(null)
   useEffect(() => ref.current?.showModal(), [])
 
-  // 移せなかった画像はステータスバーに出す。全体が失敗したら閉じずに欄の下にエラーを出す
   const assign = async (ids: number[], category: number | null) => {
     await onAssign(ids, category)
     ref.current?.close()

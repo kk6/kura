@@ -5,7 +5,6 @@
   overflow-wrap: anywhere;
 }
 
-/* 高さを1行分にして、複数行になってもアイコンを1行目の中央にそろえる */
 .status svg {
   flex: none;
   height: 1lh;

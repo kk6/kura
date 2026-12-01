@@ -2,8 +2,6 @@ import { emit } from './board-helpers'
 import { expect, test, type Page } from './fixtures'
 import { settingsKind, thumbs } from './gallery-helpers'
 
-// 元が同じ画像の組を探す（FR-611）とメニューの「似た画像を探す」（6章）。モックは20枚で、組は計算済みの画像の
-// 先頭から 1〜2、3〜5、6〜7（src/mocks/ipc.ts の findOriginGroups）
 const name = (id: number) => `ref_${String(id).padStart(5, '0')}.jpg`
 const thumb = (page: Page, id: number) => thumbs(page).and(page.getByAltText(name(id), { exact: true }))
 const toolbar = (page: Page) => page.locator('.gallery__toolbar')
@@ -41,7 +39,6 @@ test('メニューから組を探すと、探している間は進み具合を�
   await expect(status).toContainText('元が同じ画像の組を探し中')
   await expect(page.getByRole('progressbar', { name: '元が同じ画像の組を探す進み具合' })).toBeVisible()
   await page.screenshot({ path: 'test-results/origin-progress.png' })
-  // 探している間もほかの操作を続けられる
   await thumb(page, 3).click()
   await expect(page.locator('.list__thumb--selected')).toHaveCount(1)
 
@@ -62,7 +59,6 @@ test('組ごとに見出しの行で区切って並べ、外した組とまと�
   await expect(sections(page).first()).toContainText('2枚')
   await expect(sections(page).nth(1)).toContainText('3枚')
   await expect(thumbs(page)).toHaveCount(7)
-  // 2つ目の組の画像は、2つ目の見出しより下に並ぶ
   const header = await sections(page).nth(1).boundingBox()
   const image = await thumb(page, 3).boundingBox()
   expect(image!.y).toBeGreaterThan(header!.y + header!.height - 1)
@@ -117,7 +113,6 @@ test('メニューの「似た画像を探す」は、1枚を選んでいると�
   await expect(toolbar(page)).not.toContainText('似た画像')
 
   await thumb(page, 1).click()
-  // 詳細を読んで基準にできると分かってから、メニューを有効にする
   await expect.poll(() => reports.at(-1)).toBe('report_gallery: true true false')
   await page.locator('#detail-memo').click()
   await emit(page, 'find-similar')

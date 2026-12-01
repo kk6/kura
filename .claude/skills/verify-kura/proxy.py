@@ -1,9 +1,3 @@
-"""検証用の Kura の通信を通す、HTTPS の CONNECT だけを中継するプロキシ。使い方は features/similarity.md
-
-kura-verify.sh の net up が起動し、net down が止める。止めると中継中の通信も切れる（ダウンロードの途中で切れた状態）。
-つないだ先を1行ずつ標準出力に書くので、通信した記録（NFR-08）にもなる。
-"""
-
 import socket
 import sys
 import threading

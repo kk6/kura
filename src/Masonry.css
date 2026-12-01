@@ -6,7 +6,6 @@
 
 .list__canvas {
   position: relative;
-  /* Shift を押して選ぶときに文字の範囲選択が起きないようにする */
   -webkit-user-select: none;
   user-select: none;
 }
@@ -24,13 +23,11 @@
   color: var(--color-text-sub);
 }
 
-/* 画像が暗くても明るくても見分けられるよう、黒い枠の内側に地の色の線を入れる（docs/design.md） */
 .list__thumb--selected {
   border: var(--select-inner);
   outline: var(--select-outline);
 }
 
-/* 選んだ画像の左上の印（docs/design.md「選択中の画像」）。表示だけなので、押しても下の画像に届く */
 .list__check {
   position: absolute;
   top: 0;
@@ -47,7 +44,6 @@
   pointer-events: none;
 }
 
-/* 元が同じ画像の組の見出しの行（FR-611、docs/design.md）。上に境界線を引き、組の画像はこの下から並べる */
 .list__section {
   position: absolute;
   top: 0;
@@ -59,19 +55,16 @@
   border-top: var(--border);
 }
 
-/* 枚数を左に、ボタンを右に寄せる */
 .list__section-count {
   flex: 1;
   font-size: var(--font-size-sm);
   color: var(--color-text-sub);
 }
 
-/* 先頭の組は一覧の上の帯の境界線のすぐ下なので、線を重ねない */
 .list__section--first {
   border-top: none;
 }
 
-/* 範囲選択（FR-512）で囲んでいる範囲。ボードの範囲選択と同じ線で描く */
 .list__band {
   position: absolute;
   top: 0;

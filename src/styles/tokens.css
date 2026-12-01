@@ -1,4 +1,3 @@
-/* docs/design.md の「2. デザイントークン」。値を変えるときは先に design.md を変える */
 :root {
   --color-bg: #f3f3f1;
   --color-surface: #fafaf9;
@@ -52,11 +51,9 @@
   --size-control: 32px;
   --size-control-sm: 24px;
   --size-toggle: 40px;
-  /* 処理中のアイコンが1回転する時間 */
   --duration-spin: 1s;
   --duration-fast: 120ms;
   --duration-base: 160ms;
-  /* 詳細パネルが滑り込む・滑り出る時間 */
   --duration-panel: 240ms;
   --motion-press: 0.96;
   --motion-rise: 4px;

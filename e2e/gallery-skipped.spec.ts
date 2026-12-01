@@ -10,7 +10,6 @@ test('差分検出のスキップの一覧から、重複を整理し、対応�
   const status = page.getByRole('contentinfo')
   await expect(status).toContainText('完了：差分を反映')
   await status.getByRole('button', { name: /スキップ 3枚/ }).click()
-  // 行を整理すると件数が変わるので、見出しの件数は別に確かめる
   const list = page.getByRole('dialog', { name: /^登録しなかったファイル/ })
   await expect(list.getByRole('heading')).toHaveText('登録しなかったファイル（3件）')
   const moveAll = list.getByRole('button', { name: '対応していない形式のファイルを _未対応ファイル/ へ移す（2件）' })
@@ -18,7 +17,6 @@ test('差分検出のスキップの一覧から、重複を整理し、対応�
   await expect(moveAll).toBeVisible()
   await page.screenshot({ path: 'test-results/skipped.png' })
 
-  // 重複の行の「整理…」で、残す場所を選ぶ。初期値は登録済みの画像の場所
   await list.getByRole('button', { name: '整理…' }).click()
   const tidy = page.getByRole('dialog', { name: '重複を整理する' })
   await expect(tidy.getByRole('radio', { name: /登録済みの画像の場所に残す/ })).toBeChecked()
@@ -31,7 +29,6 @@ test('差分検出のスキップの一覧から、重複を整理し、対応�
   await expect(list.getByRole('heading')).toHaveText('登録しなかったファイル（2件）')
   await expect(list.getByRole('button', { name: '整理…' })).toHaveCount(0)
 
-  // 対応していない形式のファイルをまとめて移すと、行が移した先の知らせに変わる
   await moveAll.click()
   await expect(list).toContainText('完了：_未対応ファイル/ へ移した 2件')
   await expect(list.getByText('対応していない形式なので、_未対応ファイル/ へ移しました')).toHaveCount(2)

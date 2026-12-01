@@ -1,8 +1,6 @@
 import { expect, test, type Locator } from './fixtures'
 import { boardWith, box, center, drag, emit, selectedIds, stored, type Geometry } from './board-helpers'
 
-// ボードのキャンバスの操作（FR-702、FR-703、FR-704）。選択、移動、拡大・縮小、配置を外す、パン、ズーム、表示の保存
-
 test('クリック、⌘＋クリックと Shift＋クリック、空白からのドラッグ、⌘A で配置を選ぶ', async ({ page }) => {
   const { canvas, items, blank } = await boardWith(page, 3)
   const ids = (await stored(page)).items.map((i) => i.id)
@@ -13,7 +11,6 @@ test('クリック、⌘＋クリックと Shift＋クリック、空白から�
   await items.nth(1).click({ modifiers: ['Meta'] })
   await items.nth(2).click({ modifiers: ['Shift'] })
   expect(await selectedIds(canvas)).toEqual(ids)
-  // どちらのキーでも、選んである配置を押すと外れる
   await items.nth(0).click({ modifiers: ['Shift'] })
   await items.nth(1).click({ modifiers: ['Meta'] })
   expect(await selectedIds(canvas)).toEqual([ids[2]])
@@ -22,7 +19,6 @@ test('クリック、⌘＋クリックと Shift＋クリック、空白から�
   await page.mouse.click(blank.x, blank.y)
   expect(await selectedIds(canvas)).toEqual([])
 
-  // 空白から引いた枠に少しでも入った配置を選ぶ
   await page.mouse.move(a.x - 20, a.y - 20)
   await page.mouse.down()
   await page.mouse.move(a.x + 10, a.y + 10)
@@ -33,7 +29,6 @@ test('クリック、⌘＋クリックと Shift＋クリック、空白から�
   await expect(canvas.locator('.board__marquee')).toHaveCount(0)
   expect(await selectedIds(canvas)).toEqual([ids[0], ids[1]])
 
-  // Shift を押しながら引くと、今の選択に足す
   await page.keyboard.down('Shift')
   await drag(page, { x: c.x - 20, y: c.y + c.height + 20 }, center(c))
   await page.keyboard.up('Shift')
@@ -42,7 +37,6 @@ test('クリック、⌘＋クリックと Shift＋クリック、空白から�
   await page.mouse.click(blank.x, blank.y)
   await page.keyboard.press('Meta+a')
   expect(await selectedIds(canvas)).toEqual(ids)
-  // 選ぶだけでは配置は変わらない
   expect((await stored(page)).items.map((i) => i.id)).toEqual(ids)
 })
 
@@ -77,7 +71,6 @@ test('四隅のハンドルで、1枚でも複数でも縦横比と相互の位�
   const { canvas, items } = await boardWith(page, 3)
   const before = (await stored(page)).items
 
-  // 1枚。右下を引くと左上は動かない
   await items.nth(0).click()
   const se = center(await box(canvas.locator('.board__handle--se')))
   await drag(page, se, { x: se.x + 50, y: se.y + 20 })
@@ -91,7 +84,6 @@ test('四隅のハンドルで、1枚でも複数でも縦横比と相互の位�
   ])
   expect(single.slice(1)).toEqual(before.slice(1))
 
-  // 複数。左上を外へ引くと、右下を基準に同じ倍率で大きくなる
   await items.nth(1).click({ modifiers: ['Shift'] })
   await expect(canvas.locator('.board__frame--outlined')).toBeVisible()
   const nw = center(await box(canvas.locator('.board__handle--nw')))
@@ -112,7 +104,6 @@ test('四隅のハンドルで、1枚でも複数でも縦横比と相互の位�
 
 test('Delete は選んだ配置だけを外し、入力欄とダイアログでのキーは配置に効かない', async ({ page }) => {
   await boardWith(page, 2)
-  // 同じ画像をもう1度追加する
   await page.goto('/')
   await page.getByRole('button', { name: /Kura ライブラリ/ }).click()
   await page.locator('.list__thumb').nth(0).click()
@@ -124,10 +115,8 @@ test('Delete は選んだ配置だけを外し、入力欄とダイアログで�
   await expect(items).toHaveCount(3)
   const before = (await stored(page)).items
   expect(before[2].source.image_id).toBe(before[0].source.image_id)
-  // 追加の直後は追加分だけが見えている
   await page.getByRole('button', { name: '全体を表示' }).click()
 
-  // Mac の delete キー（Backspace）。同じ画像の別の配置は残る
   await items.nth(0).click()
   await page.keyboard.press('Backspace')
   await expect(items).toHaveCount(2)
@@ -139,11 +128,9 @@ test('Delete は選んだ配置だけを外し、入力欄とダイアログで�
   await expect(items).toHaveCount(1)
   await expect.poll(async () => (await stored(page)).items).toEqual(before.slice(2))
 
-  // 何も選んでいなければ何もしない
   await page.keyboard.press('Backspace')
   await expect(items).toHaveCount(1)
 
-  // 名前の入力欄では、文字の編集だけに効く
   await items.nth(0).click()
   await page.getByRole('button', { name: 'ボードの操作' }).click()
   await page.getByRole('menuitem', { name: '名前を変更…' }).click()
@@ -155,7 +142,6 @@ test('Delete は選んだ配置だけを外し、入力欄とダイアログで�
   await name.press('Delete')
   await name.pressSequentially('x y')
   await expect(name).toHaveValue('x y')
-  // ダイアログのボタンにフォーカスがあっても効かない
   // （ここで Backspace を使うと、履歴のあるテストのブラウザは前のページへ戻る。実アプリのウィンドウには戻る先がない）
   await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).focus()
   await page.keyboard.press('Delete')
@@ -163,12 +149,10 @@ test('Delete は選んだ配置だけを外し、入力欄とダイアログで�
   await expect(items).toHaveCount(1)
   await expect(canvas.locator('.board__item--selected')).toHaveCount(1)
 
-  // ボードの選択欄でも効かない
   await page.getByRole('combobox', { name: 'ボード' }).focus()
   await page.keyboard.press('Delete')
   await expect(items).toHaveCount(1)
 
-  // 削除の確認は、外した後の件数を示す
   await page.getByRole('button', { name: 'ボードの操作' }).click()
   await page.getByRole('menuitem', { name: '削除…' }).click()
   await expect(page.getByRole('dialog', { name: 'ボードを削除' })).toContainText('置いた画像 1枚')
@@ -182,7 +166,6 @@ test('Space＋ドラッグと中ボタンのドラッグは表示を動かし、
   const before = await stored(page)
   const a = await box(items.nth(0))
 
-  // 空白から配置の上を通って引く。範囲選択なら配置が選ばれる
   await page.keyboard.down('Space')
   await drag(page, { x: a.x - 20, y: a.y - 20 }, { x: a.x + 60, y: a.y + 30 })
   const panned = await box(items.nth(0))
@@ -191,7 +174,6 @@ test('Space＋ドラッグと中ボタンのドラッグは表示を動かし、
   expect(await selectedIds(canvas)).toEqual([])
   await expect(canvas.locator('.board__marquee')).toHaveCount(0)
 
-  // 配置の上から引いても、配置は動かず選ばれない
   await drag(page, center(panned), { x: center(panned).x - 30, y: center(panned).y + 10 })
   await page.keyboard.up('Space')
   expect((await box(items.nth(0))).x - panned.x).toBeCloseTo(-30, 0)
@@ -202,13 +184,11 @@ test('Space＋ドラッグと中ボタンのドラッグは表示を動かし、
   expect((await box(items.nth(0))).x - mid.x).toBeCloseTo(20, 0)
   expect(await selectedIds(canvas)).toEqual([])
 
-  // 表示だけが保存され、配置は変わらない
   await expect
     .poll(async () => (await stored(page)).viewport!.x)
     .toBeCloseTo(before.viewport!.x - 70 / before.viewport!.scale, 0)
   expect((await stored(page)).items).toEqual(before.items)
 
-  // Space を離すと、空白からのドラッグは範囲選択に戻る
   const last = await box(items.nth(0))
   await drag(page, { x: last.x - 20, y: last.y - 20 }, center(last))
   expect(await selectedIds(canvas)).toEqual([before.items[0].id])
@@ -229,7 +209,6 @@ test('ホイールとピンチはポインターの位置を中心に拡大・�
   const fitSelected = page.getByRole('button', { name: '選択画像を表示' })
   await expect(fitSelected).toBeDisabled()
 
-  // ポインターを置いた配置の左上の角が、拡大しても同じ所に残る
   const a = await box(items.nth(0))
   await page.mouse.move(a.x, a.y)
   await page.mouse.wheel(0, -100)
@@ -256,7 +235,6 @@ test('ホイールとピンチはポインターの位置を中心に拡大・�
   expect(pinched.x).toBeCloseTo(b.x, 0)
   expect(pinched.y).toBeCloseTo(b.y, 0)
 
-  // 大きく拡大して画像を画面の外へ出しても、全体の表示に戻れる
   const inside = async (item: Locator) => {
     const r = await box(item)
     return (
@@ -270,7 +248,6 @@ test('ホイールとピンチはポインターの位置を中心に拡大・�
   for (const n of [0, 1, 2]) await expect.poll(() => inside(items.nth(n))).toBe(true)
   await page.screenshot({ path: 'test-results/board-fit-all.png' })
 
-  // 選んだ1枚が、余白を空けてキャンバスいっぱいに見える
   await items.nth(2).click()
   await fitSelected.click()
   await expect
@@ -282,7 +259,6 @@ test('ホイールとピンチはポインターの位置を中心に拡大・�
   expect(await inside(items.nth(2))).toBe(true)
   await page.screenshot({ path: 'test-results/board-fit-selected.png' })
 
-  // 表示だけが保存され、開き直すと同じ位置と倍率で出る
   const shown = await box(items.nth(2))
   await expect.poll(async () => (await stored(page)).viewport!.scale).toBeGreaterThan(before.viewport!.scale)
   expect((await stored(page)).items).toEqual(before.items)
@@ -315,18 +291,15 @@ test('閉じる前の保存待ちの間は、移動・配置を外す・選択�
   expect(await selectedIds(canvas)).toEqual([before.items[0].id])
   expect(await stored(page)).toEqual(before)
 
-  // 閉じるのをやめたら、また操作できる
   await emit(page, 'release')
   await page.keyboard.press('Backspace')
   await expect(items).toHaveCount(1)
   await expect.poll(async () => (await stored(page)).items).toEqual(before.items.slice(1))
 })
 
-// 測り終える前は大きさ 0 のキャンバスとして置かれ、開いた直後だけ配置が幅の半分ずれていた
 test('キャンバスの大きさの通知が遅れても、開いた直後から配置を正しい位置に描く', async ({ page }) => {
   const { items } = await boardWith(page, 2)
   const shown = await box(items.nth(0))
-  // ResizeObserver の最初の通知を届かせない
   await page.addInitScript(() => {
     window.ResizeObserver = class {
       observe() {}
@@ -337,4 +310,31 @@ test('キャンバスの大きさの通知が遅れても、開いた直後か�
   await page.reload()
   await expect(items).toHaveCount(2)
   expect((await box(items.nth(0))).x).toBeCloseTo(shown.x, 0)
+})
+
+test('描き直す前にポインターを動かして離しても、動かした分だけ配置を移す', async ({ page }) => {
+  const { items } = await boardWith(page, 1)
+  await items.nth(0).click()
+  const before = (await stored(page)).items[0].geometry
+  const from = center(await box(items.nth(0)))
+  await items.nth(0).evaluate((img, { x, y }) => {
+    const main = img.closest('main')!
+    main.setPointerCapture = () => {}
+    const fire = (type: string, dx: number) =>
+      img.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 1,
+          isPrimary: true,
+          button: 0,
+          clientX: x + dx,
+          clientY: y,
+        }),
+      )
+    fire('pointerdown', 0)
+    fire('pointermove', 30)
+    fire('pointermove', 60)
+    fire('pointerup', 60)
+  }, from)
+  await expect.poll(async () => (await stored(page)).items[0].geometry.x).toBeGreaterThan(before.x)
 })

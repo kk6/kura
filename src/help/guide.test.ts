@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { renderGuide, slug } from './guide'
 
-// ヘルプ（NFR-14）は docs/user-guide.md をそのまま HTML にする。本物のガイドで、目次のリンクと画像が欠けないことを確かめる
 const guide = readFileSync('docs/user-guide.md', 'utf8')
 const images = Object.fromEntries(readdirSync('docs/images').map((f) => [`../../docs/images/${f}`, `/assets/${f}`]))
 

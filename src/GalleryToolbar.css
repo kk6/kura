@@ -27,7 +27,6 @@
   flex: 1;
 }
 
-/* サムネイルの大きさのスライダーと、左右の1段ずつ変えるアイコン */
 .toolbar__size {
   display: inline-flex;
   align-items: center;
@@ -65,14 +64,12 @@
   background: var(--color-surface);
 }
 
-/* 類似画像検索の基準画像。帯の高さに収め、縦横比はそのまま */
 .toolbar__base {
   flex: none;
   height: var(--size-control);
   border-radius: var(--radius-sm);
 }
 
-/* 類似画像検索の結果のモードの2段目（docs/design.md「一覧の上の帯」） */
 .gallery__weights {
   grid-area: weights;
   display: flex;
@@ -94,7 +91,6 @@
   white-space: nowrap;
 }
 
-/* 1行目に名前、2行目に比べるものの説明。2行でも段の高さ（--size-toolbar）に収める */
 .toolbar__weight-text {
   display: flex;
   flex-direction: column;
@@ -104,7 +100,6 @@
   color: var(--color-text-sub);
 }
 
-/* 比べなかった観点（FR-605）。スライダーを出さず、名前も理由と同じ薄い色にする */
 .toolbar__weight--off .toolbar__weight-label {
   color: var(--color-text-faint);
 }

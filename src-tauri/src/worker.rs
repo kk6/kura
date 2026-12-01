@@ -10,14 +10,12 @@ use serde::Deserialize;
 
 use crate::manifest::{Aspect, Kind};
 
-/// 1つの観点の計算の結果
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Vector(Vec<f32>),
     Pose(Pose),
 }
 
-/// ポーズの観点の結果。people は関節が足りる人物ごとの、長さ dim の配列。status が Ok のときだけ1人以上
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Pose {
     pub status: PoseStatus,
@@ -27,21 +25,16 @@ pub struct Pose {
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PoseStatus {
-    /// 人物の枠が1つもない
     None,
-    /// 枠はあるが、関節が足りる人物がいない
     Few,
-    /// 関節が足りる人物が1人以上
     Ok,
 }
 
-/// 何を起動するか。テストでは偽のワーカーを指す
 pub struct Spec {
     pub program: PathBuf,
     pub args: Vec<OsString>,
 }
 
-/// 本体は ready 60秒、reply 30秒
 pub struct Timeouts {
     pub ready: Duration,
     pub reply: Duration,
@@ -49,9 +42,7 @@ pub struct Timeouts {
 
 #[derive(Debug)]
 pub enum Failure {
-    /// その画像だけ計算できなかった。ワーカーは生きている
     Image(String),
-    /// ワーカーが使えなくなった（落ちた、返事がない、決まりと違う行）。この Worker は捨てる
     Dead(String),
 }
 
@@ -87,10 +78,8 @@ struct Reply {
     error: Option<String>,
 }
 
-/// やりとりの版。ready の観点の形と、要求の aspects が2で変わった
 const PROTOCOL: u32 = 2;
 
-/// 返事の1つの観点の値を、観点の決まりに照らして読む
 fn value(a: &Aspect, raw: serde_json::Value) -> Result<Value, String> {
     let finite = |v: &[f32]| v.iter().all(|x| x.is_finite());
     match a.kind {
@@ -136,7 +125,6 @@ fn value(a: &Aspect, raw: serde_json::Value) -> Result<Value, String> {
 }
 
 impl Worker {
-    /// expected の観点だけを読み込むよう --aspects を足して起動し、ready を待ち、aspects が expected と同じことを確かめる
     pub fn start(spec: &Spec, expected: &[Aspect], timeouts: Timeouts) -> Result<Worker, String> {
         let names: Vec<&str> = expected.iter().map(|a| a.aspect.as_str()).collect();
         let mut child = Command::new(&spec.program)
@@ -169,7 +157,6 @@ impl Worker {
                 log::warn!("ワーカー：{line}");
             }
         });
-        // ここから先の Err は、worker の drop でプロセスを kill して wait してから返る
         let worker = Worker {
             child,
             stdin,
@@ -217,7 +204,6 @@ impl Worker {
         Ok(worker)
     }
 
-    /// 1枚の aspects（start の expected の部分集合）を計算する。返り値は aspects と同じ順・同じ数
     pub fn compute(&mut self, thumb: &Path, aspects: &[Aspect]) -> Result<Vec<Value>, Failure> {
         let id = self.next;
         self.next += 1;
@@ -315,7 +301,6 @@ mod tests {
         }
     }
 
-    /// 偽のワーカー。最初に自分の pid を dir/pid に残す
     fn fake(dir: &Path, body: &str) -> Spec {
         let script = dir.join("worker.sh");
         let pid = dir.join("pid");
@@ -326,7 +311,6 @@ mod tests {
         }
     }
 
-    /// 要求ごとに reply（%d に要求の番号が入る printf の書式）を返すワーカー
     fn replying(dir: &Path, reply: &str) -> Spec {
         fake(
             dir,
@@ -636,8 +620,6 @@ mod tests {
         }
     }
 
-    /// 同梱したワーカー（本物のモデル）で1枚を計算する。リリース用ビルドの .app の中身を渡して流す。
-    /// KURA_WORKER（実行ファイル）、KURA_MANIFEST（model.json）、KURA_MODEL_DIR（モデルのフォルダ）
     #[test]
     #[ignore]
     fn 同梱したワーカーで1枚を計算する() {
@@ -665,7 +647,6 @@ mod tests {
         };
 
         let mut w = Worker::start(&spec, &expected, timeouts).unwrap();
-        // 形と有限の値は compute が確かめる
         let v = w.compute(&thumb, &expected).unwrap();
 
         assert_eq!(v.len(), expected.len());

@@ -1,5 +1,3 @@
-//! 元が同じ画像を1枚にまとめる（FR-610、ADR-0033）
-
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 
@@ -10,12 +8,9 @@ use crate::trash;
 
 #[derive(Debug, Default, Serialize)]
 pub struct Merged {
-    /// ゴミ箱へ移した画像
     pub trashed: Vec<i64>,
-    /// ゴミ箱へ移せなかった画像。ファイルも DB も元のまま
     pub failed: Vec<Failed>,
     pub replaced: Vec<Replaced>,
-    /// 配置を置き換えたボード
     pub boards: Vec<BoardId>,
 }
 
@@ -24,12 +19,6 @@ fn json(ids: &[i64]) -> String {
     serde_json::to_string(ids).unwrap()
 }
 
-/// keep の画像を残し、remove の画像をゴミ箱へ移す。keep のカテゴリを category（None は未分類）にし、
-/// タグを tags にする。keep に元URLがなければ remove の画像のものを引き継ぐ。ゴミ箱へ移した画像のボードの配置は
-/// keep に置き換える。メモは引き継がない。
-/// カテゴリ → ゴミ箱 → DB の順に行う。カテゴリを移せなければ何もせずに止める。ゴミ箱へ移せない画像は
-/// 元のまま failed に入れ、配置も置き換えない。最後のタグ・元URL・配置は1つのトランザクションで書き、
-/// 失敗すればそれだけを戻す。ゴミ箱の画像は自分のタグと元URLを持ったまま戻せるので、どこで止まっても画像を失わない
 pub fn merge(
     lib: &mut Library,
     keep: i64,
@@ -69,7 +58,6 @@ pub fn merge(
         params![keep, json(tags)],
     )
     .map_err(err)?;
-    // 残す画像の初期値と同じ順で、元URLのある画像を選ぶ
     tx.execute(
         "INSERT INTO image_sources(image_id, image_url, page_url, fetched_at)
          SELECT ?1, s.image_url, s.page_url, s.fetched_at
@@ -97,7 +85,6 @@ pub fn merge(
     Ok(out)
 }
 
-/// 選んだ画像がすべてあり、ゴミ箱にも「見つからない」にもないこと
 fn check(lib: &Library, keep: i64, remove: &[i64]) -> Result<(), String> {
     if remove.is_empty() || remove.contains(&keep) {
         return Err("残す画像と、ゴミ箱へ移す画像を選んでください".into());
@@ -133,7 +120,6 @@ mod tests {
     use crate::category::tests::{files, lock, pending, put, read, row, setup, unlock};
     use crate::library::TRASH_DIR;
 
-    /// 幅・高さ・ファイルサイズ・取り込み日時を決めた画像
     fn image(lib: &Library, name: &str, size: (i64, i64), bytes: i64, imported: i64) -> i64 {
         let id = put(lib, None, name, name);
         lib.conn
@@ -228,7 +214,6 @@ mod tests {
         }
     }
 
-    /// image を geometry で置いたボード
     fn placed(lib: &mut Library, name: &str, image: i64, geometry: Geometry) -> BoardId {
         let s = session(lib);
         let source = sources(lib, s, &[image]).unwrap().remove(0);
@@ -361,7 +346,6 @@ mod tests {
         let untouched = placed(&mut lib, "残す画像だけ", keep, kept.clone());
         let s = session(&lib);
         let editing = board::open(&mut lib, s, open).unwrap();
-        // 取り消しの履歴にだけある配置（外した配置）
         let mut moved = editing.board.snapshot();
         moved.items.clear();
         let saved =
@@ -382,7 +366,6 @@ mod tests {
         assert_eq!(item.source.image_id, Some(keep));
         assert_eq!(item.geometry, board::replaced(&cropped(), 100.0, 100.0));
         assert!(load(&lib, s, open).unwrap().items.is_empty());
-        // 開き直したボードで、履歴から外した配置を戻して保存できる
         let reopened = board::open(&mut lib, s, open).unwrap();
         assert!(reopened.board.revision > saved.board.revision);
         restored.items[0].source_id = r.replaced[0].to.id;
@@ -412,7 +395,6 @@ mod tests {
         (close(g.scale, 1.0), close(g.x, 0.0), close(g.y, -40.0));
         assert_eq!((g.width, g.height, g.crop), (320.0, 320.0, None));
 
-        // 右半分を切り抜いて左右反転すると、見えているのは枠の左半分
         let flat = Geometry {
             rotation: 0.0,
             ..cropped()
@@ -420,7 +402,6 @@ mod tests {
         let g = board::replaced(&flat, 100.0, 100.0);
         (close(g.scale, 0.5), close(g.x, 0.0), close(g.y, 0.0));
 
-        // 枠の中心 (50, 25) で90度回すと、見えている部分の中心 (25, 25) は (50, 0) に来る
         let g = board::replaced(&cropped(), 100.0, 100.0);
         (close(g.scale, 0.5), close(g.x, 25.0), close(g.y, -25.0));
         assert_eq!(

@@ -1,10 +1,3 @@
-"""Kura の特徴量ワーカー。
-
-標準入力から1行1件の JSON（{"id": ..., "path": ..., "aspects": [...]}）を受け取り、観点ごとの特徴量
-（長さ1のベクトルか、ポーズ）を標準出力に1行1件の JSON で返す。画像は読むだけで、ファイルも DB も変更しない。
-やりとりの形は docs/tasks/phase3-design.md の1章と5章（protocol 2）。
-"""
-
 import argparse
 import json
 import sys
@@ -62,7 +55,6 @@ def session(path, threads):
 
 
 def composition(_paths, _threads):
-    # 長さ1の2つを 1/√2 倍してつなぐと、内積が2つのコサイン類似度の平均になる
     return lambda img: np.concatenate([comp_gray(img), comp_edge(img)]) / np.sqrt(2)
 
 
@@ -85,7 +77,6 @@ def siglip2(paths, threads):
     return embed
 
 
-# ポーズの数は spikes/pose の値（RTMLib 0.0.16 の前後処理）。色の順だけは配布物の pipeline.json に合わせる。変えたら model.json の model の名前も変える
 DET_SIZE = 416
 DET_SCORE = 0.3
 POSE_W, POSE_H = 192, 256
@@ -131,9 +122,7 @@ def crop(img, box):
 
 
 def rtmpose(paths, threads):
-    det, pose = (
-        session(p, threads) for p in paths
-    )  # model.json の files の順（人物の検出、骨格）
+    det, pose = (session(p, threads) for p in paths)
 
     def estimate(img):
         img = img.convert("RGB")
@@ -141,7 +130,6 @@ def rtmpose(paths, threads):
         if len(boxes) == 0:
             return {"status": "none", "people": []}
         crops = [crop(img, b) for b in boxes]
-        # 人物ごとに1回ずつ流す。1スレッドではまとめて流すと2倍遅い（4人で 147ms と 70ms）
         outs = [pose.run(["simcc_x", "simcc_y"], {"input": x}) for x, _, _ in crops]
         sx, sy = (np.concatenate(o) for o in zip(*outs))
         scores = (sx.max(axis=2) + sy.max(axis=2)) / 2
@@ -159,7 +147,6 @@ def rtmpose(paths, threads):
     return estimate
 
 
-# model.json の model の名前ごとの計算。モデルを変えたら名前も変える（features.db の古い行の目印になる）
 MODELS = {
     "siglip2-base-patch16-224": siglip2,
     "gray16-edge4x8-v1": composition,
@@ -168,7 +155,6 @@ MODELS = {
 
 
 def start(manifest_path, model_dir, names):
-    """names の観点だけを読み込み、観点の名前から (model.json の項目, 計算) を引く dict を返す。"""
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     by_name = {a["aspect"]: a for a in manifest["aspects"]}
     aspects = {}
@@ -238,7 +224,6 @@ def main():
             for name in names:
                 if name not in aspects:
                     raise KeyError(f"起動していない観点です: {name}")
-        # 決まりと違う要求は Rust 側の不具合なので、続けずに終わる
         except (json.JSONDecodeError, KeyError, TypeError) as e:
             print(f"kura-worker: 要求を読めません: {e}: {line!r}", file=sys.stderr)
             sys.exit(1)

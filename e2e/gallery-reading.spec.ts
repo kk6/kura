@@ -1,7 +1,6 @@
 import { expect, test } from './fixtures'
 import { openGallery, thumb } from './gallery-helpers'
 
-// 読み仮名とローマ字での検索（FR-418）。モックの「座り」はカテゴリとタグの両方に読み仮名「すわり」を持つ
 test('読み仮名を付けた「座り」が、ローマ字・ひらがな・カタカナで検索バーと詳細パネルの候補に出る', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -41,7 +40,6 @@ test('カテゴリの読み仮名を名前と並べて変え、タグの読み�
   const search = page.getByRole('combobox', { name: '検索' })
   const options = page.getByRole('listbox', { name: '絞り込みの候補' }).getByRole('option')
 
-  // カテゴリ：名前と読み仮名の欄が並ぶ。カタカナで入れてもひらがなで残る
   await sidebar.locator('.sidebar__item--category').getByText('背景', { exact: true }).click({ button: 'right' })
   await menu.getByRole('menuitem', { name: '名前と読み仮名を変更…' }).click()
   const reading = sidebar.getByRole('textbox', { name: '読み仮名' })
@@ -54,7 +52,6 @@ test('カテゴリの読み仮名を名前と並べて変え、タグの読み�
   await search.fill('haikei')
   await expect(options).toHaveText(['カテゴリ背景'])
   await search.press('Escape')
-  // ダブルクリックは名前だけを変える
   await sidebar.locator('.sidebar__item--category').getByText('背景', { exact: true }).dblclick()
   await expect(reading).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -63,7 +60,6 @@ test('カテゴリの読み仮名を名前と並べて変え、タグの読み�
   await expect(reading).toHaveValue('はいけい')
   await page.keyboard.press('Escape')
 
-  // タグ：サイドバーの右クリック
   const sideTags = sidebar.getByRole('list', { name: 'タグ' })
   await sideTags.getByRole('button', { name: /^振り返り/ }).click({ button: 'right' })
   await expect(menu.getByRole('menuitem')).toHaveText(['読み仮名を変更…'])
@@ -76,7 +72,6 @@ test('カテゴリの読み仮名を名前と並べて変え、タグの読み�
   await sidebar.getByRole('searchbox', { name: 'タグを名前で絞り込む' }).fill('furikaeri')
   await expect(sideTags.locator('.sidebar__name')).toHaveText(['振り返り'])
 
-  // タグ：設定の「タグ」の行。読み仮名のないカタカナの名前もローマ字で出る
   await sidebar.getByRole('button', { name: 'タグを管理する' }).click()
   const settings = page.getByRole('region', { name: '設定' })
   const rows = settings.getByRole('list', { name: 'タグ' }).locator('.tags__name')

@@ -25,7 +25,6 @@ describe('select', () => {
     let s = select(EMPTY_SELECTION, order, 40, plain)
     s = select(s, order, 20, shift)
     expect(ids(s)).toEqual([20, 30, 40])
-    // 起点は変わらないので、続けて Shift で選ぶと範囲を選び直す
     s = select(s, order, 50, shift)
     expect(ids(s)).toEqual([40, 50])
   })

@@ -1,7 +1,6 @@
 import { Icon, ICONS } from './icons'
 import './Detail.css'
 
-// ゴミ箱を開いている間に、詳細パネルの場所に出す（FR-511）
 export default function TrashPanel({
   count,
   selected,
@@ -10,14 +9,10 @@ export default function TrashPanel({
   onPurge,
   onEmpty,
 }: {
-  // ゴミ箱の画像の枚数
   count: number
-  // 選んでいる画像の枚数
   selected: number
-  // 1枚だけ選んでいるときのファイル名
   name?: string
   onRestore: () => void
-  // 選んだ画像だけを完全に削除する確認と、ゴミ箱を空にする確認を出す。確認は右クリックからも出すので、Gallery が持つ
   onPurge: () => void
   onEmpty: () => void
 }) {

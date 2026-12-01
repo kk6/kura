@@ -11,7 +11,6 @@ test('Command で個別に、Shift で範囲で複数の画像を選べる', asy
   await expect(detail.getByRole('heading')).toHaveText('2枚を選んでいます')
   expect(await selectedNames(page)).toEqual(['ref_00002.jpg', 'ref_00004.jpg'])
 
-  // 起点は最後に Command で選んだ ref_00004
   await thumb(page, 7).click({ modifiers: ['Shift'] })
   await expect(detail.getByRole('heading')).toHaveText('4枚を選んでいます')
   expect(await selectedNames(page)).toEqual(['ref_00004.jpg', 'ref_00005.jpg', 'ref_00006.jpg', 'ref_00007.jpg'])
@@ -31,7 +30,6 @@ test('ダブルクリックで拡大し、左右キーで前後の画像に移�
 
   await thumb(page, 2).dblclick()
 
-  // サムネイルではなく元の画像を読む
   await expect(zoom.getByRole('img', { name: 'ref_00002.jpg' })).toHaveAttribute(
     'src',
     /#\/Users\/me\/Pictures\/Kura ライブラリ\/_未分類\/ref_00002\.jpg$/,
@@ -44,7 +42,6 @@ test('ダブルクリックで拡大し、左右キーで前後の画像に移�
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
   await expect(zoom.getByRole('img')).toHaveAccessibleName('ref_00001.jpg')
-  // 先頭より前には移らない
   await page.keyboard.press('ArrowLeft')
   await expect(zoom.getByRole('img')).toHaveAccessibleName('ref_00001.jpg')
 
@@ -52,14 +49,12 @@ test('ダブルクリックで拡大し、左右キーで前後の画像に移�
   await expect(zoom).toHaveCount(0)
   expect(await selectedNames(page)).toEqual(['ref_00001.jpg'])
 
-  // 「閉じる」は画像の上ではなく、一覧の上の帯に出す
   await thumb(page, 1).dblclick()
   await expect(zoom.getByRole('button', { name: '閉じる' })).toHaveCount(0)
   await page.locator('.gallery__toolbar').getByRole('button', { name: '閉じる', exact: true }).click()
   await expect(zoom).toHaveCount(0)
   await expect(page.locator('.gallery__toolbar').getByRole('button', { name: '閉じる', exact: true })).toHaveCount(0)
 
-  // 詳細パネルのサムネイルをダブルクリックしても開く（Finder と同じ）
   await detail.getByRole('img', { name: 'ref_00001.jpg のプレビュー' }).dblclick()
   await expect(zoom.getByRole('img')).toHaveAccessibleName('ref_00001.jpg')
   expect(errors).toEqual([])
@@ -77,26 +72,22 @@ test('拡大表示の中で拡大・縮小し、ドラッグと2本指で動か�
   const percent = page.locator('.toolbar__zoom-value')
   await thumb(page, 2).dblclick()
 
-  // 帯には、サムネイルの大きさではなく画像の倍率のスライダーと、虫眼鏡の − ＋ を出す
   await expect(page.getByRole('slider', { name: 'サムネイルの大きさ' })).toHaveCount(0)
   await expect(page.getByRole('slider', { name: '画像の倍率' })).toBeVisible()
   const fitted = await percent.textContent()
   const fitBox = (await image.boundingBox())!
   await page.screenshot({ path: 'test-results/zoom-fit.png' })
 
-  // ⌘0 で原寸、⌘9 で枠に合わせた大きさ
   await page.keyboard.press('Meta+0')
   await expect(percent).toHaveText('100%')
   await page.keyboard.press('Meta+9')
   await expect(percent).toHaveText(fitted!)
 
-  // ＋ と ⌘＋ で大きくする。中央を保ったまま大きくなる
   await page.getByRole('button', { name: '拡大' }).click()
   await page.keyboard.press('Meta+=')
   await expect.poll(async () => (await image.boundingBox())!.width).toBeCloseTo(fitBox.width * 1.25 * 1.25, 0)
   await page.screenshot({ path: 'test-results/zoom-in.png' })
 
-  // ドラッグで動かす。< > のボタンの上から始めても、前後の画像へは移らない
   const before = (await image.boundingBox())!
   const area = (await zoom.boundingBox())!
   const start = { x: area.x + area.width - 20, y: area.y + area.height / 2 }
@@ -108,17 +99,14 @@ test('拡大表示の中で拡大・縮小し、ドラッグと2本指で動か�
   const dragged = (await image.boundingBox())!
   expect(dragged.x).toBeCloseTo(before.x - 30, 0)
 
-  // 2本指のスクロールでも動かす
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
   await page.mouse.wheel(0, 15)
   await expect.poll(async () => (await image.boundingBox())!.y).toBeCloseTo(dragged.y - 15, 0)
 
-  // − と ⌘− で小さくする
   await page.keyboard.press('Meta+-')
   await page.getByRole('button', { name: '縮小' }).click()
   await expect(percent).toHaveText(fitted!)
 
-  // 前後の画像へ移ると、枠に合わせた大きさに戻る
   await page.keyboard.press('Meta+=')
   await page.keyboard.press('ArrowRight')
   await expect(image).toHaveAccessibleName('ref_00003.jpg')
@@ -126,7 +114,6 @@ test('拡大表示の中で拡大・縮小し、ドラッグと2本指で動か�
   await page.keyboard.press('Meta+9')
   await expect(percent).toHaveText(next!)
 
-  // 閉じると、サムネイルの大きさのスライダーに戻る
   await page.keyboard.press('Escape')
   await expect(page.getByRole('slider', { name: 'サムネイルの大きさ' })).toBeVisible()
   expect(errors).toEqual([])
@@ -137,7 +124,6 @@ test('拡大表示の左右の端にマウスを乗せると < > を出し、押
   await page.getByRole('combobox', { name: '並べ替え' }).selectOption({ label: 'ファイル名' })
   const zoom = page.getByRole('region', { name: '拡大表示' })
 
-  // 先頭の画像では、前へ移るボタンを出さない
   await thumb(page, 1).dblclick()
   await expect(zoom.getByRole('button', { name: '前の画像' })).toHaveCount(0)
 

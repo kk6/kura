@@ -18,7 +18,6 @@ const image = (id: number, fields: Partial<Image> = {}): Image => ({
   ...fields,
 })
 
-// ポーズ（1）の下に座り（2）、座りの下に椅子（3）。服飾（4）は別の枝
 const categories = [
   { id: 3, name: '椅子', parent_id: 2, collapsed: false },
   { id: 1, name: 'ポーズ', parent_id: null, collapsed: false },
@@ -57,7 +56,6 @@ describe('filterImages', () => {
     expect(ids(images, { category: 1 }, false)).toEqual([1])
     expect(ids(images, { category: 2 }, false)).toEqual([2])
     expect(ids(images, { category: 'uncategorized' }, false)).toEqual([5])
-    // 文字で探すカテゴリ名は親からの道筋のままにする。切り替えはサイドバーで選んだカテゴリにだけ効く
     expect(ids(images, { text: 'ポーズ' }, false)).toEqual([1, 2, 3])
   })
 
@@ -81,10 +79,8 @@ describe('filterImages', () => {
 
   test('文字はタグ名とカテゴリ名（親からの道筋）にも探し、語ごとに別の場所に含んでもよい', () => {
     expect(ids(images, { text: 'sitting' })).toEqual([1, 3])
-    // ポーズの下の座り（2）と、その下の椅子（3）の画像も出す
     expect(ids(images, { text: 'ポーズ' })).toEqual([1, 2, 3])
     expect(ids(images, { text: '椅子' })).toEqual([3])
-    // 「座り」はカテゴリ名、「あおり」はタグ名
     expect(ids(images, { text: '座り あおり' })).toEqual([2])
   })
 

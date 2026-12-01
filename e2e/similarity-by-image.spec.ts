@@ -1,8 +1,6 @@
 import { expect, test, type Page } from './fixtures'
 import { thumbs, type TauriWindow } from './gallery-helpers'
 
-// 「画像で探す」（FR-608）。モックの結果は、一覧の先頭の計算済みの画像（ref_00001）を基準にした値からその画像を除いたもの
-// （src/mocks/ipc.ts の similarToFile）。20枚のうち最後の3枚は未計算
 const COUNT = 20
 
 async function open(page: Page, enabled = true) {
@@ -63,7 +61,6 @@ test('「画像で探す」に落とすと、落とした画像を基準にし�
   await expect(button(page)).toBeVisible()
   await page.locator('.gallery__header').screenshot({ path: 'test-results/search-by-image.png' })
 
-  // ドラッグしている間だけ落とし先として目立たせ、上に来たら押した状態の地にする
   const outside = { x: 600, y: 500 }
   await drag(page, 'enter', outside, ['/Users/me/Desktop/外.jpg'])
   await expect(button(page)).toHaveClass(/search-by-image--outside/)
@@ -80,14 +77,12 @@ test('「画像で探す」に落とすと、落とした画像を基準にし�
   await expect(toolbar.getByRole('heading')).toHaveText('似た画像')
   await expect(toolbar.getByAltText('基準の画像 外.jpg')).toBeVisible()
   await expect(button(page)).not.toHaveClass(/search-by-image--/)
-  // 基準はライブラリにないので、一覧には ref_00001 を含む計算済みの画像だけを並べる
   await expect(toolbar).toContainText('16枚')
   await expect(toolbar).toContainText('未計算 3枚')
   await expect(thumbs(page).and(page.getByAltText('ref_00001.jpg', { exact: true }))).toHaveCount(0)
   await expect(page.getByRole('contentinfo')).not.toContainText('取り込み')
   await page.screenshot({ path: 'test-results/search-by-image-result.png' })
 
-  // 結果の画像から「似た画像を探す」を押すと、基準が入れ替わる
   await thumbs(page)
     .and(page.getByAltText('ref_00005.jpg', { exact: true }))
     .click()

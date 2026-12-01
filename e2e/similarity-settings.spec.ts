@@ -84,7 +84,6 @@ test('OFF に戻してもう一度 ON にすると、ダウンロードし直さ
   await check.click()
   await expect(check).not.toBeChecked()
   await expect.poll(() => saved(page)).toBe(false)
-  // OFF にしてもモデルは消さない
   expect(await downloaded(page)).toBe(true)
 
   await check.click()
@@ -152,8 +151,6 @@ test('OFF に戻すと計算の状況を出さない', async ({ page }) => {
   await expect(page.getByRole('contentinfo')).not.toContainText('特徴量を計算中')
 })
 
-// 3a から更新した利用者。ON のまま、内容のモデルはあってポーズのモデルだけがない。
-// ON にしてからポーズのモデルを消したことにし、設定を開き直す
 async function openUpdated(page: Page, extra: Record<string, string> = {}) {
   await page.goto('/')
   await page.evaluate(() => sessionStorage.setItem('mock.modelReady', '1'))
@@ -179,7 +176,6 @@ test('ON でポーズのモデルがないときだけ、説明と大きさと�
   await expect(settings).toContainText(POSE_TEXT)
   await expect(settings.getByRole('button', { name: 'ダウンロード', exact: true })).toBeVisible()
   await expect(settings).toContainText('Kura は配布せず、OpenMMLab の配布先から直接取得します')
-  // 押すまで通信しない
   expect(await page.evaluate(() => sessionStorage.getItem('mock.missingPose'))).toBe('1')
   await settings.screenshot({ path: 'test-results/similarity-pose-missing.png' })
 

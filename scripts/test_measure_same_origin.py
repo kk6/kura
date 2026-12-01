@@ -14,7 +14,6 @@ def unit(*xs: float) -> array:
 
 
 def library(tmp_path: Path, files: dict[str, array | None]) -> tuple[Path, Path]:
-    """pairs/<番号>/<名前> にファイルを置き、その SHA-256 でベクトルを入れた features.db を作る。"""
     pairs, db = tmp_path / "pairs", tmp_path / "features.db"
     con = sqlite3.connect(db)
     con.execute(
@@ -46,7 +45,6 @@ def test_report_separates_variants_from_other_photos(tmp_path: Path) -> None:
             "0001/crop90.jpg": unit(0.5, 1, 0),
             "0002/original.jpg": unit(0, 0, 1),
             "0002/crop90.jpg": unit(0, 0, 1),
-            # 0000 と中身が同じ写真。別の写真どうしに数えない
             "0003/original.jpg": unit(1, 0, 0),
             "0003/crop90.jpg": unit(1, 0, 0),
         },
@@ -55,7 +53,6 @@ def test_report_separates_variants_from_other_photos(tmp_path: Path) -> None:
     crop = next(line for line in out.splitlines() if line.startswith("| crop90 "))
     assert crop.split(" | ")[1:3] == ["4", f"{1 / math.hypot(0.5, 1):.3f}"]
     other = next(line for line in out.splitlines() if "別の写真どうし |" in line)
-    # 元どうしは直交するので、同じ写真の組を除いた5組とも0
     assert other.split(" | ")[1:3] == ["5", "0.000"]
     assert other.rstrip(" |").endswith("0.000")
 

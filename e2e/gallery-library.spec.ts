@@ -79,7 +79,6 @@ test('ライブラリを切り替えると選択画面に戻り、入力中の�
   const memo = page.getByRole('complementary', { name: '詳細' }).getByRole('textbox', { name: 'メモ' })
   await memo.fill('切り替える前に書いたメモ')
 
-  // ダイアログを開いている間は、ほかのショートカットと同じく効かない
   await thumb(page, 2).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'カテゴリを変える…' }).click()
   await switchLibrary(page)
@@ -87,7 +86,6 @@ test('ライブラリを切り替えると選択画面に戻り、入力中の�
   await page.keyboard.press('Escape')
   await memo.click()
 
-  // メモを保存できなければ切り替えず、入力欄の下とステータスバーにエラーを出す
   await memo.fill('失敗するメモ')
   await switchLibrary(page)
   await expect(page.getByRole('contentinfo')).toContainText('メモを保存できないため、ライブラリを切り替えられません')

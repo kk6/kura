@@ -36,7 +36,6 @@ SIZE = (480, 360)
 
 
 def records(group: str) -> dict[str, bytes | None]:
-    """ケースごとの属性の中身。None は属性を付けない。"""
 
     def urls(case: str) -> tuple[str, str]:
         return f"{BASE}/img/{group}-{case}.png", f"{BASE}/page/{group}-{case}"

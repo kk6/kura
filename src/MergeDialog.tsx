@@ -1,5 +1,5 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { CategorySelect } from './Classify'
 import type { Category, Detail, Image, Tag } from './galleryTypes'
 import { defaultKeep, unionTags } from './merge'
@@ -10,8 +10,6 @@ import './Detail.css'
 import './CategoryDialog.css'
 import './MergeDialog.css'
 
-// 「1枚にまとめる…」（FR-610）。残す1枚、そのカテゴリとタグを選び、ゴミ箱へ移す枚数を見せて確かめてから実行する。
-// 類似画像検索の結果からと、ライブラリ全体から探した組（FR-611）の両方で使う
 export default function MergeDialog({
   root,
   images,
@@ -24,13 +22,11 @@ export default function MergeDialog({
   images: Image[]
   categories: Category[]
   tags: Tag[]
-  // 失敗したら reject する。ダイアログを閉じずに理由を出す
   onMerge: (keep: number, category: number | null, tags: number[]) => Promise<void>
   onClose: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => ref.current?.showModal(), [])
-  // 初期値はファイルサイズも見て選ぶので、詳細を読むまで決まらない
   const [keep, setKeep] = useState<number | null>(null)
   const [category, setCategory] = useState<number | null>(null)
   const [chosen, setChosen] = useState(() => unionTags(images))
@@ -42,8 +38,7 @@ export default function MergeDialog({
     setKeep(id)
     setCategory(images.find((i) => i.id === id)!.category_id)
   }
-  useEffect(() => {
-    // 読めない画像はファイルサイズを比べない。画素数と取り込み日時で選ぶ
+  const chooseDefault = useEffectEvent(() => {
     Promise.all(
       images.map((i) =>
         invoke<Detail>('image_detail', { id: i.id }).then(
@@ -52,9 +47,8 @@ export default function MergeDialog({
         ),
       ),
     ).then((sizes) => choose(defaultKeep(images.map((i, n) => ({ ...i, file_size: sizes[n] })))))
-    // 開いたときの画像で1度だけ選ぶ
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  })
+  useEffect(() => chooseDefault(), [])
 
   const kept = images.find((i) => i.id === keep)
   const names = new Map(tags.map((t) => [t.id, t.name]))
@@ -100,7 +94,6 @@ export default function MergeDialog({
                   <img
                     src={convertFileSrc(`${root}/.kura/thumbs/${i.hash}.jpg`)}
                     alt=""
-                    // 読み込むまでも枠を保つよう、長い辺を枠に合わせる
                     style={{
                       aspectRatio: `${i.width} / ${i.height}`,
                       background: i.color,
@@ -131,7 +124,6 @@ export default function MergeDialog({
               </dt>
               <dd>
                 <CategorySelect
-                  // 残す画像を選び直したら、その画像のカテゴリで始める
                   key={kept.id}
                   id="merge-category"
                   selected={[{ ...kept, category_id: category }]}

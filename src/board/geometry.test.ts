@@ -191,7 +191,6 @@ describe('cropOf', () => {
     })
   })
   it('回転した配置では、回す前の向きに戻す', () => {
-    // 右へ90度回すと、元画像の左上は右上（150, -50）に来る
     close(cropOf({ ...wide, rotation: 90 }, { x: 150, y: -50 }, { x: 100, y: 50 }), {
       x: 0,
       y: 0,
@@ -211,7 +210,6 @@ describe('cropOf', () => {
 })
 
 describe('replacedGeometry', () => {
-  // src-tauri/src/merge.rs の「置き換えは見えている部分の中心と表示の幅を保ち…」と同じ値
   const cropped = {
     ...g(0, 0, 100, 50),
     rotation: 90,

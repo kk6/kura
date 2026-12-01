@@ -10,14 +10,12 @@ type Props = {
   recent: string[]
   error?: string
   onOpen: (command: OpenCommand, path: string) => void
-  // 最近使ったライブラリの一覧から外す。フォルダは変えない（FR-106）
   onForget: (path: string) => void
 }
 
 const folderName = (path: string) => path.split('/').filter(Boolean).pop() ?? path
 
 export default function LibrarySelect({ recent, error, onOpen, onForget }: Props) {
-  // フォルダが見つからないライブラリ。外付けドライブが外れているだけのこともあるので、自動では外さない
   const [missing, setMissing] = useState<string[]>([])
   useEffect(() => {
     let current = true
@@ -31,7 +29,6 @@ export default function LibrarySelect({ recent, error, onOpen, onForget }: Props
     const title = command === 'create_library' ? '空のフォルダを選ぶ' : 'ライブラリのフォルダを選ぶ'
     const path = await open({ directory: true, canCreateDirectories: true, title })
     if (!path) return
-    // 利用者が選んだときだけ確かめる。最近使った一覧から開くたびには聞かない（NFR-13）
     const warning = await invoke<string | null>('location_warning', { path })
     if (warning) {
       const ok = await ask(`注意：${warning}\n続けますか？`, {

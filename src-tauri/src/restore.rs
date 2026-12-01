@@ -1,5 +1,3 @@
-//! 書き出した管理情報を戻す（FR-107、ADR-0032）
-
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,24 +8,18 @@ use serde::Serialize;
 
 use crate::library::{self, err, Library, BACKUP_DIR, KURA_DIR, MIGRATIONS, UNCATEGORIZED_DIR};
 
-/// 選んだ管理情報を確かめた結果。確認ダイアログに出す
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Inspected {
-    /// 書き出した日時（ファイルの更新日時、UNIX 時間のミリ秒）
     pub exported_at: i64,
-    /// 選んだ管理情報と今の管理情報の、ゴミ箱と見つからない画像を除いた画像の枚数
     pub images: usize,
     pub current: usize,
-    /// 選んだ管理情報の画像のうち、ライブラリの中に見つかる枚数
     pub found: usize,
-    /// 見つかる画像が半分に満たない。別のライブラリの管理情報かもしれない
     pub other_library: bool,
 }
 
 const NOT_BACKUP: &str =
     "管理情報のファイルではありません。「管理情報をエクスポート…」でエクスポートしたファイルを選んでください";
 
-/// 選んだファイルを読み取り専用で開き、戻せる管理情報かを確かめる
 fn open_source(src: &Path) -> Result<Connection, String> {
     let conn = Connection::open_with_flags(src, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|_| NOT_BACKUP.to_string())?;
@@ -54,7 +46,6 @@ fn open_source(src: &Path) -> Result<Connection, String> {
     Ok(conn)
 }
 
-/// ゴミ箱と見つからない画像を除いた画像の、ライブラリからの相対パス。どの版の管理情報にもある列だけを読む
 fn image_paths(conn: &Connection) -> Result<Vec<PathBuf>, String> {
     let categories: HashMap<i64, (Option<i64>, String)> = conn
         .prepare("SELECT id, parent_id, name FROM categories")
@@ -68,7 +59,6 @@ fn image_paths(conn: &Connection) -> Result<Vec<PathBuf>, String> {
             return Some(PathBuf::from(UNCATEGORIZED_DIR));
         };
         let mut names = vec![];
-        // 壊れた親子関係で巡回しても止まるよう、カテゴリの数より深くはたどらない
         for _ in 0..=categories.len() {
             let (parent, name) = categories.get(&id)?;
             names.push(name.as_str());
@@ -89,7 +79,6 @@ fn image_paths(conn: &Connection) -> Result<Vec<PathBuf>, String> {
     .map_err(err)?
     .map(|row| {
         let (category, name) = row.map_err(err)?;
-        // 道筋をたどれない画像は見つからない画像として数える
         Ok(dir(category).map_or_else(PathBuf::new, |d| d.join(name)))
     })
     .collect()
@@ -116,19 +105,13 @@ pub fn inspect(lib: &Library, src: &Path) -> Result<Inspected, String> {
     })
 }
 
-/// slot のライブラリの管理情報を、src の管理情報に置き換えて開き直す。置き換える前の管理情報の写しを
-/// .kura/backups に残す。置き換える前に失敗したら、今の管理情報には触れない。置き換えた管理情報を
-/// 開けなければ、写しから戻して開き直す。どの場合も、終わったときに開けたライブラリを slot に置く
 pub fn restore(slot: &mut Option<Library>, src: &Path) -> Result<(), String> {
     let lib = slot.as_ref().ok_or("ライブラリを開いていません")?;
     let root = lib.root.clone();
     let db = root.join(KURA_DIR).join("kura.db");
     let staged = root.join(KURA_DIR).join("kura.db.restore");
-    // 今の DB に触れる前に、置き換える中身を同じフォルダにそろえる。rename で1度に入れ替えるため
     let stage = || -> Result<(), String> {
         library::write_copy(&open_source(src)?, &staged)?;
-        // 書き出した時点で途中だった予定は、その後にファイルが動いているので後始末させない。
-        // 食い違いは開き直した後の差分検出（FR-104）が反映する
         Connection::open(&staged)
             .and_then(|c| c.execute("DELETE FROM pending_ops", []))
             .map_err(err)?;
@@ -192,7 +175,6 @@ pub fn restore(slot: &mut Option<Library>, src: &Path) -> Result<(), String> {
     }
 }
 
-/// 閉じた DB の WAL と共有メモリのファイルを消す。ないのはかまわない
 fn remove_wal(db: &Path) -> Result<(), String> {
     for suffix in ["-wal", "-shm"] {
         let mut name = db.as_os_str().to_owned();
@@ -241,7 +223,6 @@ mod tests {
             .collect()
     }
 
-    // .kura/ の中身。戻した後に一時ファイルを残していないかを見る
     fn kura_files(root: &Path) -> Vec<String> {
         let mut names: Vec<_> = fs::read_dir(root.join(KURA_DIR))
             .unwrap()
@@ -298,7 +279,6 @@ mod tests {
         let got = inspect(&a, &file).unwrap();
         assert_eq!((got.images, got.found, got.other_library), (3, 1, true));
 
-        // ちょうど半分なら警告しない
         fs::write(a.root.join(library::UNCATEGORIZED_DIR).join("別1.png"), "2").unwrap();
         let got = inspect(&a, &file).unwrap();
         assert!(got.found == 2 && !got.other_library);
@@ -339,7 +319,6 @@ mod tests {
         let out = tempfile::tempdir().unwrap();
         let image = put(&lib, None, "a.png", "a");
         set_memo(&lib, image, "書き出した時");
-        // 書き出した時点で途中だった予定は、戻した後に後始末させない。ファイルはその後も動いている
         lib.conn
             .execute(
                 "INSERT INTO pending_ops(kind, target_id, copy, src, dst) VALUES ('move_image', ?1, 0, 'x', 'y')",
@@ -421,7 +400,6 @@ mod tests {
         let root = lib.root.clone();
         let mut slot = Some(lib);
 
-        // 写しの置き場所をファイルにして、写しを書けなくする
         fs::write(root.join(BACKUP_DIR), "").unwrap();
         assert!(restore(&mut slot, &file).unwrap_err().contains("写し"));
         assert_eq!(memo(slot.as_ref().unwrap(), image), "今");
@@ -452,7 +430,6 @@ mod tests {
         let out = tempfile::tempdir().unwrap();
         let image = put(&lib, None, "a.png", "a");
         set_memo(&lib, image, "今");
-        // 確かめには通るが、images に hidden の列を足す移行（FR-513）で、列がもうあるため失敗する管理情報
         let bad = out.path().join("移行できない.db");
         let conn = Connection::open(&bad).unwrap();
         for sql in &MIGRATIONS[..2] {

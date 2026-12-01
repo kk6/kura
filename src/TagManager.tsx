@@ -4,14 +4,12 @@ import Status from './Status'
 import type { Tag } from './galleryTypes'
 import './TagManager.css'
 
-// 1つのタグに対する操作。一度に1つの行だけで行う
 type Action =
   | { id: number; kind: 'rename'; name: string }
   | { id: number; kind: 'reading'; reading: string }
   | { id: number; kind: 'merge'; into: number | null }
   | { id: number; kind: 'delete' }
 
-// タグ管理（FR-408）。設定の「タグ」に置く。名前の変更、統合、削除。統合と削除は取り消せないので、行の中で確かめてから行う
 export default function TagManager({
   tags,
   counts,
@@ -21,18 +19,14 @@ export default function TagManager({
   onDelete,
 }: {
   tags: Tag[]
-  // タグの id ごとの、付いている画像の枚数（ゴミ箱を除く）
   counts: Map<number, number>
-  // 失敗したら理由の文字列で reject する
   onRename: (id: number, name: string) => Promise<void>
-  // 読み仮名（FR-418）
   onReading: (id: number, reading: string) => Promise<void>
   onMerge: (from: number, into: number) => Promise<void>
   onDelete: (id: number) => Promise<void>
 }) {
   const [action, setAction] = useState<Action | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // 一覧を名前で絞り込む文字。比べ方はサイドバーの絞り込み（FR-518）と同じ。操作中のタグは名前を変えても残す
   const [query, setQuery] = useState('')
   const shown = tagsByName(tags, query, new Set(action ? [action.id] : []))
 
@@ -81,7 +75,6 @@ export default function TagManager({
               if (e.nativeEvent.isComposing || e.keyCode === 229) return
               if (e.key === 'Enter') run(a.kind === 'rename' ? onRename(a.id, a.name) : onReading(a.id, a.reading))
               if (e.key === 'Escape') {
-                // 設定ごと閉じず（Gallery が window で受ける）、名前の入力だけをやめる
                 e.stopPropagation()
                 start(null)
               }
@@ -141,7 +134,6 @@ export default function TagManager({
         </p>
         {errorLine}
         <span className="tags__buttons">
-          {/* 取り消せない操作なので、Enter を押しただけでは削除しないようキャンセルを選んでおく */}
           <button type="button" className="button" autoFocus onClick={() => start(null)}>
             キャンセル
           </button>

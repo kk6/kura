@@ -12,14 +12,11 @@ use crate::fileops::{self, PendingOp};
 
 pub const KURA_DIR: &str = ".kura";
 
-/// ライブラリを開いていないときのエラー。計算のスレッドは、これをエラーとして出さずに見分ける
 pub const NOT_OPEN: &str = "ライブラリを開いていません";
 
-/// ライブラリのドライブが外れたときのエラー。計算のスレッドは、これをそのまま画面に出す
 pub const DRIVE_UNREADABLE: &str =
     "ライブラリのドライブを読めません。ドライブをつなぎ直してから、もう一度試してください";
 
-/// サムネイルを置くフォルダ。サムネイルの名前は `<ハッシュ>.jpg`
 pub fn thumbs_dir(root: &Path) -> PathBuf {
     root.join(KURA_DIR).join("thumbs")
 }
@@ -28,7 +25,6 @@ pub fn thumb_path(root: &Path, hash: &str) -> PathBuf {
     thumbs_dir(root).join(format!("{hash}.jpg"))
 }
 
-/// 画像の行を消した後に呼ぶ。サムネイルが残っても画像の操作は済んでいるので、消せなければログに残すだけにする
 pub fn remove_thumb(root: &Path, hash: &str) {
     let thumb = thumb_path(root, hash);
     if let Err(e) = fs::remove_file(&thumb) {
@@ -36,19 +32,12 @@ pub fn remove_thumb(root: &Path, hash: &str) {
     }
 }
 pub const UNCATEGORIZED_DIR: &str = "_未分類";
-/// DB を移行する直前の kura.db の写し（`kura-v<移行前の版>-<日時>.db`）を置く。古い版のアプリに戻すときに使う。消さずにすべて残す
 pub const BACKUP_DIR: &str = ".kura/backups";
-/// 削除したカテゴリのフォルダに残った管理外のファイル（FR-404）と、削除した画像（FR-511、`<画像のid>.<拡張子>`）を置く
 pub const TRASH_DIR: &str = ".kura/trash";
-/// 差分検出で重複として登録しなかったファイルを、整理するときに移す（FR-109）。DB に行はなく、ゴミ箱を空にすると消える。
-/// . で始めるので、削除したカテゴリのフォルダ（カテゴリ名は . で始められない）とも画像（画像の id の名前）とも重ならない
 pub const DUPLICATES_DIR: &str = ".kura/trash/.duplicates";
-/// 対応していない形式のファイルを移すルート直下のフォルダ（FR-108）。カテゴリにはせず、差分検出でも見ない
 pub const UNSUPPORTED_DIR: &str = "_未対応ファイル";
 
-// 1つが1つの版。後のタスクでテーブルを足すときは末尾に足し、既存の要素は書き換えない
 pub(crate) const MIGRATIONS: &[&str] = &[
-    // src と dst はライブラリのルートからの相対パス。外付けドライブのマウント先が変わっても後始末できるようにするため
     "CREATE TABLE pending_ops(
         id INTEGER PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -57,14 +46,12 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         src TEXT NOT NULL,
         dst TEXT NOT NULL
     )",
-    // 同名の判定は DB ではなく実際のフォルダの中身で行うので、name に一意制約は付けない
     "CREATE TABLE categories(
         id INTEGER PRIMARY KEY,
         name TEXT NOT NULL,
         parent_id INTEGER REFERENCES categories(id),
         sort_order INTEGER NOT NULL DEFAULT 0
     )",
-    // 時刻は UNIX 時間のミリ秒。hash の一意制約は、重複を取り込まない決まり（FR-204）の最後の守り
     "CREATE TABLE images(
         id INTEGER PRIMARY KEY,
         file_name TEXT NOT NULL,
@@ -82,8 +69,6 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         deleted_at INTEGER,
         missing_at INTEGER
     )",
-    // 一覧のサイドバー（FR-503）で読むために先に作る。名前の重複の判定（NFC と大文字・小文字）は
-    // categories と同じくアプリ側で行う。グループ（FR-409、Could）は要るときに列を足す
     "CREATE TABLE tags(
         id INTEGER PRIMARY KEY,
         name TEXT NOT NULL
@@ -93,17 +78,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         tag_id INTEGER NOT NULL REFERENCES tags(id),
         PRIMARY KEY(image_id, tag_id)
     )",
-    // 詳細パネル（FR-507）で元URLを読むために先に作る。書き込むのは URL 取り込み（フェーズ2）
     "CREATE TABLE image_sources(
         image_id INTEGER PRIMARY KEY REFERENCES images(id),
         image_url TEXT NOT NULL,
         page_url TEXT,
         fetched_at INTEGER NOT NULL
     )",
-    // カテゴリの削除（FR-404）で、ゴミ箱の画像の元のカテゴリが消えた印。category_id は外部キーなので空にする。
-    // 復元（FR-511）で未分類に戻したことを利用者に知らせるのに使う
     "ALTER TABLE images ADD COLUMN category_deleted INTEGER NOT NULL DEFAULT 0",
-    // サイドバーで閉じたカテゴリ（FR-503）。カテゴリと一緒に消え、ライブラリを移しても DB のバックアップ（NFR-07）でも残る
     "ALTER TABLE categories ADD COLUMN collapsed INTEGER NOT NULL DEFAULT 0",
     "CREATE TABLE boards(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -165,7 +146,6 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         last_board_id INTEGER REFERENCES boards(id) ON DELETE SET NULL
     );
     INSERT INTO board_state(id) VALUES (1)",
-    // ダウンロード元の記録（FR-208）は、画像URLが不正で掲載ページURLだけが有効なことがある。
     // SQLite は列の NOT NULL を外せないので、表を作り直す
     "CREATE TABLE image_sources_new(
         image_id INTEGER PRIMARY KEY REFERENCES images(id),
@@ -177,15 +157,10 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     INSERT INTO image_sources_new SELECT image_id, image_url, page_url, fetched_at FROM image_sources;
     DROP TABLE image_sources;
     ALTER TABLE image_sources_new RENAME TO image_sources",
-    // 右クリックの「<ボード名>に追加」の追加先（FR-712）。最後に使ったボードは開くだけでも変わるので、別に持つ
     "ALTER TABLE board_state ADD COLUMN last_added_board_id INTEGER REFERENCES boards(id) ON DELETE SET NULL",
-    // 読み仮名（FR-418）。ひらがなで持ち、空の文字列は付けていないこと
     "ALTER TABLE tags ADD COLUMN reading TEXT NOT NULL DEFAULT '';
     ALTER TABLE categories ADD COLUMN reading TEXT NOT NULL DEFAULT ''",
-    // 隠す印（FR-513）。タグで代用すると、タグの名前の変更・統合・削除で外れるため列に持つ（ADR-0014）
     "ALTER TABLE images ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0",
-    // スマートフォルダ（FR-510）。条件は画面の絞り込みの状態の JSON で、Rust は中身を見ない。
-    // 列に分けないのは、絞り込みの項目が増えるたびにマイグレーションが要らないようにするため
     "CREATE TABLE smart_folders(
         id INTEGER PRIMARY KEY,
         name TEXT NOT NULL,
@@ -201,14 +176,11 @@ pub struct Library {
     /// 接続がディスクの I/O エラーで使えなくなったか。外付けドライブが外れると、つなぎ直しても
     /// 開いていた接続は戻らないので、次に使う前に開き直す
     broken: bool,
-    /// .kura/features.db の接続。類似画像検索を使ったことのないライブラリに作らないよう、初めて使うときに開く
     features: Option<features::Store>,
-    /// features.db をエラーで閉じた。次に開くときに中身を確かめる
     features_suspect: bool,
 }
 
 impl Library {
-    /// 初めて使うときに開く。エラーで閉じた後は、check を付けて開き直す。呼ぶのは with_features だけ
     pub fn features(&mut self) -> Result<&mut features::Store, String> {
         if self.features.is_none() {
             self.features = Some(features::Store::open(&self.root, self.features_suspect)?);
@@ -217,7 +189,6 @@ impl Library {
         Ok(self.features.as_mut().expect("直前に開いた"))
     }
 
-    /// f が Err を返したら、接続を捨てて features_suspect を立ててから Err を返す。
     /// 使っている途中のエラーではファイルを消さない。外付けドライブが外れたときも DB が壊れたように見えるため
     pub fn with_features<T>(
         &mut self,
@@ -231,8 +202,6 @@ impl Library {
         result
     }
 
-    /// 画像の行を消した後に呼ぶ。features.db のファイルがなければ何もしない。
-    /// 残った行は次の sweep が消すので、失敗してもログに残すだけにして画像の操作は成功のままにする
     pub fn forget_features(&mut self, hash: &str) {
         if !features::path(&self.root).exists() {
             return;
@@ -254,7 +223,6 @@ pub fn create(root: &Path) -> Result<Library, String> {
 fn create_with(root: &Path, migrations: &[&str]) -> Result<Library, String> {
     let entries = fs::read_dir(root)
         .map_err(|e| format!("フォルダを読めません（{}、{e}）", root.display()))?;
-    // 中身のあるフォルダをライブラリにするのは FR-103（フェーズ4）なので、ここでは受け付けない
     for entry in entries {
         if entry.map_err(err)?.file_name() != ".DS_Store" {
             return Err("空のフォルダを選んでください".into());
@@ -268,7 +236,6 @@ fn create_with(root: &Path, migrations: &[&str]) -> Result<Library, String> {
         connect(root, migrations)
     })();
     if result.is_err() {
-        // 空だったフォルダに自分で作ったものだけを消す。_未分類 は空のときだけ消える
         let _ = fs::remove_dir_all(&kura);
         let _ = fs::remove_dir(&uncategorized);
     }
@@ -337,7 +304,6 @@ fn apply_op(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     }
 }
 
-/// 移行が要るときは、最初の移行の前に今の DB の写しを backups に書く。写しを書けなければ移行しない
 fn migrate(conn: &mut Connection, migrations: &[&str], backups: &Path) -> Result<(), String> {
     let current: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
@@ -348,7 +314,6 @@ fn migrate(conn: &mut Connection, migrations: &[&str], backups: &Path) -> Result
             "このライブラリはアプリより新しい版で作られています。アプリを更新してください".into(),
         );
     }
-    // 版 0 は作ったばかりの空の DB なので、戻す先として残す意味がない
     if current > 0 && current < migrations.len() {
         let stamp = stamp(conn)?;
         fs::create_dir_all(backups)
@@ -367,7 +332,6 @@ fn migrate(conn: &mut Connection, migrations: &[&str], backups: &Path) -> Result
     Ok(())
 }
 
-/// 写しのファイル名に付ける今の日時。日時は SQLite で作る。日時のためだけにクレートを足さないため
 pub(crate) fn stamp(conn: &Connection) -> Result<String, String> {
     conn.query_row(
         "SELECT strftime('%Y%m%d-%H%M%S', 'now', 'localtime')",
@@ -378,7 +342,6 @@ pub(crate) fn stamp(conn: &Connection) -> Result<String, String> {
 }
 
 /// DB を dst に書き出す（NFR-07）。SQLite のバックアップ機能を使うので、開いたままでも整った写しになる。
-/// 別名に書いてから置き換え、途中で失敗しても dst にあった前のファイルを壊さない
 pub fn backup(lib: &Library, dst: &Path) -> Result<(), String> {
     write_copy(&lib.conn, dst).map_err(|e| format!("管理情報をエクスポートできません（{e}）"))
 }
@@ -406,7 +369,6 @@ pub(crate) fn write_copy(conn: &Connection, dst: &Path) -> Result<(), String> {
 
 pub fn location_warning(path: &Path) -> Option<String> {
     let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    // shortcut: パスだけで判定するので、iCloud の「デスクトップと書類」の同期は見分けられない。問題が出たら NSURL の ubiquitous 属性で判定する
     if path
         .to_string_lossy()
         .contains("/Library/Mobile Documents/")
@@ -427,15 +389,12 @@ pub fn location_warning(path: &Path) -> Option<String> {
     None
 }
 
-/// 開いているライブラリを使う手段。取り込みと差分検出は1枚ごとにロックを外すので、関数ではなく Mutex を受け取る
 pub trait Access {
     fn with<T>(&self, f: impl FnOnce(&mut Library) -> Result<T, String>) -> Result<T, String>;
 }
 
 impl Access for Mutex<Option<Library>> {
     fn with<T>(&self, f: impl FnOnce(&mut Library) -> Result<T, String>) -> Result<T, String> {
-        // 途中で panic しても DB はトランザクションで、ファイルの移動は pending_ops で整合が保たれるので、
-        // poison を理由に以後のコマンドをすべて止めずに使い続ける
         let mut guard = self.lock().unwrap_or_else(PoisonError::into_inner);
         let lib = guard.as_mut().ok_or(NOT_OPEN)?;
         if lib.broken {
@@ -466,11 +425,7 @@ fn io_failure(message: &str) -> bool {
     .any(|m| message.contains(m))
 }
 
-/// 同じライブラリの DB を開き直す。ボードの編集（セッションと編集トークン、保存済みの revision）はそのまま残し、
-/// 外れていた間の編集を続けて保存できるようにする。DB の中身が変わっていれば、保存の revision の確かめで断られる
 fn reconnect(lib: &mut Library) -> Result<(), String> {
-    // features.db も同じドライブにあるので、開いていた接続を捨て、次に使うときに中身を確かめる。
-    // kura.db を開き直せなくても捨てる
     lib.features = None;
     lib.features_suspect = true;
     // 排他ロックを外すため、開く前に古い接続を閉じる。開けなければ壊れたままにし、次の操作で開き直す
@@ -523,7 +478,6 @@ mod tests {
         names
     }
 
-    // バックアップの保存先。ライブラリと同じく KURA_TEST_DIR のボリュームに作る
     fn out_dir() -> tempfile::TempDir {
         match std::env::var_os("KURA_TEST_DIR") {
             Some(base) => tempfile::tempdir_in(base).unwrap(),
@@ -540,7 +494,6 @@ mod tests {
         let file = out.path().join("kura-backup.db");
 
         backup(&lib, &file).unwrap();
-        // 書き出した後の変更はバックアップに入らない
         crate::category::create(&mut lib, None, "服飾").unwrap();
         drop(lib);
         for name in ["kura.db", "kura.db-wal", "kura.db-shm"] {
@@ -579,6 +532,36 @@ mod tests {
     }
 
     #[test]
+    fn 移行は末尾に足すだけで既存の版のsqlは変わらない() {
+        const PINNED: &[&str] = &[
+            "f4e1e481178b0b61b51902a5bd645be317625d1c62cfad454e4073b9e27d2511",
+            "350ae3ee2d96b128e5cb4742447bd075d30fe951afa2a2753706a1e2f562b8fe",
+            "cb0e03df426f25cccc05b179f4d6ecf2b88c049e31c3cdc98c2feaae72ef9a94",
+            "e1ee4cc714688ce5b0c7b3e739cad4342fcdb06bc53ccea4f6efd982f2444c29",
+            "ddd8acfecc52e31204487fcee27d1f82e28ef7640fdf810a646ade5c72080fda",
+            "4fa3633e959c7a3ef030b2746c7a14a7e4f433d4014fbe110102f2eaaa6d20a1",
+            "d3b8db0be494018d232341a9fc417b28b789dee67b8840f04cfa61b358b92a2c",
+            "6e532aba493c4dc28b77f86ead64bc2d08313eaaea395412dcec38db9a3fb50f",
+            "8944bf4ecea3edb13610e0a43a9f377041c71c5b5005c795d5bd801fed319dec",
+            "93c72e13efd8b1ff20fdd09b5731c574e513b789e0dde710ae86b010e33a99de",
+            "38cb63edd38c68d2a4b3c94fc7e4dfa5b2130f97f6c855e0c0ab54d63c00595a",
+            "b65d439f6963fa931a6435bbab4ebd1c7ceb2009bbb67e57da8a668c80c6257f",
+            "9a505eb6c9279f38a2bcb26ede3a8e114e5e6fa823fb89e095416bfd28bdf67b",
+        ];
+        let hashes: Vec<String> = MIGRATIONS
+            .iter()
+            .map(|sql| crate::import::sha256(sql.as_bytes()))
+            .collect();
+
+        assert!(hashes.len() >= PINNED.len());
+        assert_eq!(
+            &hashes[..PINNED.len()],
+            PINNED,
+            "既存の移行を書き換えず、MIGRATIONS の末尾に新しい版を足す"
+        );
+    }
+
+    #[test]
     fn 空のフォルダにライブラリを作ると管理フォルダとdbと未分類ができる() {
         let dir = tempfile::tempdir().unwrap();
         let lib = create(dir.path()).unwrap();
@@ -594,7 +577,7 @@ mod tests {
             .conn
             .query_row("PRAGMA synchronous", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(sync, 2); // FULL
+        assert_eq!(sync, 2);
         assert_eq!(user_version(&lib.conn), MIGRATIONS.len() as i64);
     }
 
@@ -726,7 +709,6 @@ mod tests {
         let category = crate::category::create(&mut lib, None, "服飾").unwrap();
         crate::category::set_collapsed(&lib, &[category], true).unwrap();
         let image = crate::category::tests::put(&lib, Some(category), "参考.png", "画像の内容");
-        // tag::add は今の列（読み仮名）を読むので、フェーズ1の表には SQL で直に入れる
         lib.conn
             .execute_batch(&format!(
                 "INSERT INTO tags(name) VALUES ('資料');
@@ -817,7 +799,6 @@ mod tests {
         assert_eq!(b, 0);
     }
 
-    // 1つ前の版のライブラリを作って閉じる
     fn previous_version() -> (tempfile::TempDir, PathBuf) {
         let d = out_dir();
         drop(create_with(d.path(), &MIGRATIONS[..MIGRATIONS.len() - 1]).unwrap());
@@ -942,7 +923,6 @@ mod tests {
         let (d, mut lib) = crate::category::tests::setup();
         lib.with_features(|s| Ok(features::tests::fill(s, 40)))
             .unwrap();
-        // ライブラリを切り替えたときと同じく、エラーなしで接続を閉じる
         lib.features = None;
         let broken = features::tests::corrupt(&features::path(d.path()));
 
