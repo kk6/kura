@@ -78,7 +78,7 @@ npm install
 npx playwright install webkit
 ```
 
-`npm install` を実行すると、コミット前に整形と検査を実行するフック（lefthook）もインストールされます。
+`npm install` を実行すると、コミット前に整形と検査を、push 前に e2e と Rust のテストを実行するフック（lefthook）もインストールされます。
 
 | コマンド | 内容 |
 | --- | --- |
