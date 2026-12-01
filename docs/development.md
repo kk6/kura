@@ -145,7 +145,7 @@ Claude は `docs/design.md` を読み、モックの画面のスクリーンシ�
 ## 終わったときに確かめること
 
 - PR の説明に、対応した ID が書いてある
-- CI が通っている（web、e2e、rust、python）
+- CI が通っている（PR では web と python。e2e と rust は push 前のフックで手元で流し、CI では main に入った後に流す）
 - 画面を変えたなら、スクリーンショットを見る。実アプリで確かめたなら、証跡を見る
 - 画面の動きや文言を変えたなら、`docs/user-guide.md` も直っている
 - 決めたことが `docs/requirements.md` に書き戻されている。データの保全や互換性に関わる判断なら、理由が `docs/adr/` にある
