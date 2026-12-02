@@ -41,8 +41,3 @@ Kura の利用者から見える動きを実アプリで確かめるための、
 
 Rust を通らない画面だけの機能（検索、並べ替え、サムネイルの大きさ、拡大表示の拡大・縮小と移動（FR-508））はここに手順を置かない。CLAUDE.md の Playwright のモック（`npm run test:e2e`）で確かめる。
 
-フェーズ3の利用者の確認（`docs/tasks/phase3-check.md`）の A〜H は similarity.md の「確かめること」に対応を書いた。
-
-フェーズ4の利用者の確認（`docs/tasks/phase4-check.md`）の B は、similarity.md の「元が同じ画像の組を入れたライブラリ」から「画像で探す」までと、finder-sync.md の「登録しなかったファイルを整理する」に対応する。
-
-フェーズ2の利用者の確認（`docs/tasks/phase2-check.md`）の各節と、ここの手順の対応：A・B・C・D・E・F・G は board.md、H は source-url.md、A の「一覧から外す」は library.md、J の外付けドライブは SKILL.md の「保存を失敗させる」。

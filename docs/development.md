@@ -34,7 +34,7 @@ Claude Code はセッションの始めに [CLAUDE.md](../CLAUDE.md) を読み�
 
 > /kk6-mode
 
-> /pstack:poteto-mode docs/tasks/phase4.md のタスク31を進めてください
+> /pstack:poteto-mode docs/tasks/phase<N>.md のタスク3を進めてください
 
 ### スキルの役目
 
@@ -54,9 +54,9 @@ poteto-mode の `worker.md` は、ブリーフがはっきり上書きしない�
 
 ### フェーズのタスク一覧を作る
 
-これまでのフェーズの計画は `docs/tasks/` にあります。[フェーズ3](tasks/phase3.md) では、タスク一覧、[通しの確認](tasks/phase3-check.md)、[サブセッションの分割とブリーフ](tasks/phase3-sessions.md) を作り、ブリーフを使って1まとまりずつ実装・検証しました。マージと push はメインセッションに任せます。次のフェーズで計画を作るときは、次のように頼みます。
+フェーズの計画は、進めている間だけ `docs/tasks/` に置きます。タスク一覧（`phase<N>.md`）、通しの確認（`phase<N>-check.md`）、サブセッションの分割とブリーフ（`phase<N>-sessions.md`）を作り、ブリーフを使って1まとまりずつ実装・検証します。マージと push はメインセッションに任せます。フェーズを閉じたら、この3つは消します（要件定義書の9章）。計画を作るときは、次のように頼みます。
 
-> docs/requirements.md の「開発フェーズと優先度」の対象フェーズを、docs/tasks/phase1.md と同じ形でタスクに分けて、docs/tasks/phase<N>.md に書いてください。通しの確認手順も一緒に作り、未決事項に当たるものは、決める前に質問してください。
+> docs/requirements.md の「開発フェーズと優先度」の対象フェーズをタスクに分けて、docs/tasks/phase<N>.md に書いてください。タスクごとに、対応する ID、内容、終わったと言える状態を書いてください。通しの確認手順も一緒に作り、未決事項に当たるものは、決める前に質問してください。
 
 ### タスクを進める
 
@@ -128,7 +128,7 @@ Claude は `docs/design.md` を読み、モックの画面のスクリーンシ�
 
 ## 特徴量のワーカー（ml/）
 
-類似画像検索の特徴量は、Python のワーカー（`ml/`）が計算します。アプリはワーカーを別のプロセスとして起動し、標準入力と標準出力でやりとりします（`docs/tasks/phase3-design.md` の1章）。
+類似画像検索の特徴量は、Python のワーカー（`ml/`）が計算します。アプリはワーカーを別のプロセスとして起動し、標準入力と標準出力で、1行に1つの JSON をやりとりします。形は `ml/src/kura_worker/__main__.py` と `src-tauri/src/worker.rs` にあります。
 
 - 開発版の準備：初回に `uv sync --project ml` を実行します。開発版のアプリ（`npm run tauri dev`）は `ml/.venv/bin/python -m kura_worker` でワーカーを起動します。`.venv` がないと、計算を始めるときにエラーになります
 - リリース用のビルド：`npm run worker:build` が、PyInstaller でワーカーを `ml/dist/kura-worker/` にまとめます。`npm run tauri build` の前にも自動で流れ、`.app` の `Contents/Resources/worker/` に入ります。uv が要ります。`.app` の中のワーカーは Python も uv も使いません
@@ -154,4 +154,4 @@ Claude は `docs/design.md` を読み、モックの画面のスクリーンシ�
 
 - Claude は本物の資料フォルダに触れません。これは CLAUDE.md の決まりに従うものであり、設定ですべてのアクセスを防いでいるわけではありません
 - `.claude/settings.json` が禁じているのは、`~/Pictures/References/` の下を Read と Edit のツールで読み書きすることだけです。Bash のコマンドからの読み取りや、ほかの場所にある資料フォルダは防げません。資料フォルダの場所をセッションの中で伝えないでください
-- 本物の資料を使った確認は利用者自身が行います。手順は `docs/tasks/phase1-check.md` のように、Claude に書いてもらえます
+- 本物の資料を使った確認は利用者自身が行います。手順は、フェーズの通しの確認（`docs/tasks/phase<N>-check.md`）として Claude に書いてもらえます

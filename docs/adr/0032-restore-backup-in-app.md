@@ -1,9 +1,5 @@
 # ADR-0032: 書き出した管理情報を、アプリの中で戻せるようにする
 
-## Status
-
-accepted — supersedes [ADR-0031](0031-backup-export-only.md)
-
 ## Date
 
 2026-11-20
@@ -26,6 +22,7 @@ accepted — supersedes [ADR-0031](0031-backup-export-only.md)
 
 ## Alternatives Considered
 
+- **戻す操作を作らず、書き出しだけにする**（以前の作り）：利用者がアプリを終了して `kura.db` を手で置き換える。`kura.db-wal` と `kura.db-shm` を消し忘れると DB が壊れるおそれがあるのでやめた
 - **確かめずに戻す**：別のライブラリの管理情報だと、ほぼすべての画像が「見つからない」になる。写しから戻し直せるが、利用者が気づくのが遅れるので却下した
 - **DB にライブラリの ID を足す**：今までに書き出した管理情報には ID がなく、確かめられないので却下した
 

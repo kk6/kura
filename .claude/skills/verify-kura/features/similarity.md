@@ -41,7 +41,7 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin $R $V launch <id>
 $R $V model <id>      # run のアプリのデータフォルダの models/ に置き、SHA-256 を ml/model.json と照らす
 ```
 
-複製元は本体のリポジトリの `spikes/similarity/models/siglip2-b16.onnx`（git の管理外。スパイクで Hugging Face から取ったもの）。別の場所にあれば `KURA_MODEL_SRC=<ファイル>` を付ける。置いた後に設定で ON にすると、確認の後「モデルを確認中…」を経て、通信せずに ON になる。`app.log` に `モデルをダウンロードします` が出ないこと、`モデルをそろえました` が出ることを確かめる。2026-11-30 の `m-d`（デバッグ版、`model <id>` と `model <id> pose` の後に `KURA_PROXY=1` で起動し、`net up` しない）：確認に「合わせて 441 MB」、`モデルをそろえました` の後に30枚を計算し、⇧⌘F で結果のモードになった。`proxy.log` はできなかった（通信を試みていない）。
+複製元は本体のリポジトリの `spikes/similarity/models/siglip2-b16.onnx`（スパイクは消したが、このファイルは git の管理外で手元に残っている。Hugging Face から取ったもの）。別の場所にあれば `KURA_MODEL_SRC=<ファイル>` を付ける。置いた後に設定で ON にすると、確認の後「モデルを確認中…」を経て、通信せずに ON になる。`app.log` に `モデルをダウンロードします` が出ないこと、`モデルをそろえました` が出ることを確かめる。2026-11-30 の `m-d`（デバッグ版、`model <id>` と `model <id> pose` の後に `KURA_PROXY=1` で起動し、`net up` しない）：確認に「合わせて 441 MB」、`モデルをそろえました` の後に30枚を計算し、⇧⌘F で結果のモードになった。`proxy.log` はできなかった（通信を試みていない）。
 
 ### ポーズのモデルを置く（OpenMMLab からのダウンロードの代わり）
 

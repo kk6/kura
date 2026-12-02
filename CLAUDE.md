@@ -10,7 +10,7 @@
 - `docs/design.md`：デザインの決まり。画面に手を入れる前に必ず読む
 - `docs/user-guide.md`：利用者向けの使い方。画面の動きや文言を変えたら合わせて直す
 
-要件定義書の「未決事項」に関わる判断が必要になったら、実装で決めずに質問する。決まったことは、何をするかを `docs/requirements.md` に、新しい用語を `GLOSSARY.md` に書き戻す。ADR を書く種類の判断なら、理由と比べた案を `intent` スキルで `docs/adr/` に書き、requirements.md からリンクする。
+要件定義書の「未決事項」に関わる判断が必要になったら、実装で決めずに質問する。決まったことは、何をするかを `docs/requirements.md` に、新しい用語を `GLOSSARY.md` に書き戻す。ADR を書く種類の判断なら、理由と比べた案を `docs/adr/` に書き（書き方は `docs/adr/README.md`）、requirements.md からリンクする。
 
 操作と表示（キー、選び方、並べ方、文言、配置）は、利用者が変えたいと言ったらそれが決定になる。過去の ADR や requirements.md の記述を理由に引き止めない。実装と `docs/requirements.md`、`docs/user-guide.md` を直し、ADR は書かない。古い ADR がその操作を決めていたら、新しい ADR で上書きせずに消す（`docs/adr/README.md`）。
 
@@ -31,7 +31,6 @@ ml/           Python（特徴量の計算）
 docs/         要件定義書、デザインの決まり
 scripts/      開発用スクリプト（ダミーライブラリの生成など）
 homepage/     紹介ページ（GitHub Pages）。main に入ると .github/workflows/pages.yml が docs/images/ と tokens.css を添えて公開する
-spikes/       使い捨てのプロトタイプ。結果は各 README と要件定義書の4章にある。本体のコードから参照しない
 ```
 
 ## コマンド
@@ -54,18 +53,18 @@ spikes/       使い捨てのプロトタイプ。結果は各 README と要件�
 - ワーカーのビルド：`npm run worker:build`（PyInstaller の onedir で `ml/dist/kura-worker/` に作る。`npm run tauri build` の前にも自動で流れ、`.app` の `Contents/Resources/worker/` に入る。`tauri dev` と `cargo test` はビルドしない。`src-tauri/build.rs` が空の `ml/dist/kura-worker/` を作るので、なくてもビルドは止まらない）
 - テスト（同梱したワーカー）：`npm run tauri build` の後に、`.app` の `Contents/Resources/worker/` の `kura-worker` と `model.json`、モデルを置いたフォルダを `KURA_WORKER`、`KURA_MANIFEST`、`KURA_MODEL_DIR` に渡し、`PATH=/usr/bin:/bin "$(command -v cargo)" test 同梱したワーカー -- --ignored`（`src-tauri/` で実行。uv のない `PATH` で流す）。モデルは `model.json` の `file.name` の名前で置く
 - テスト（Python）：`uv run pytest`（`ml/` で実行）
-- ワーカー（特徴量の計算）：初回に `uv sync --project ml` を実行する。開発版のアプリ（`npm run tauri dev`）は `ml/.venv/bin/python -m kura_worker` でワーカーを起動するので、`.venv` がないと計算を始められない。リポジトリのルートから `ml/.venv/bin/python -m kura_worker --manifest ml/model.json --model-dir <モデルのフォルダ>` で起動し、標準入力と標準出力で1行1件の JSON をやりとりする（`docs/tasks/phase3-design.md` の1章）
+- ワーカー（特徴量の計算）：初回に `uv sync --project ml` を実行する。開発版のアプリ（`npm run tauri dev`）は `ml/.venv/bin/python -m kura_worker` でワーカーを起動するので、`.venv` がないと計算を始められない。リポジトリのルートから `ml/.venv/bin/python -m kura_worker --manifest ml/model.json --model-dir <モデルのフォルダ>` で起動し、標準入力と標準出力で1行1件の JSON をやりとりする（形は `ml/src/kura_worker/__main__.py` と `src-tauri/src/worker.rs`）
 - テスト（scripts/）：`uv run --with pillow --with numpy --with pytest pytest scripts/`
 - 整形（TypeScript と設定ファイル）：`npm run format`（Prettier）
 - 整形（Rust）：`cargo fmt`（`src-tauri/` で実行）
 - 整形（Python）：`uvx ruff@0.17.3 format`
 - Lint（TypeScript）：`npm run lint`（型検査、ESLint、Prettier の整形の確認、トークン以外の値の検出、ドキュメントの食い違いの検出）。ドキュメントの検査（`scripts/check-docs.mjs`）は、`docs/design.md` のトークンの表と `tokens.css` の名前と値、この CLAUDE.md と README.md の `npm run` のコマンドが `package.json` にあるか、Tauri のコマンド名が `main.rs` の `generate_handler!`、`src/mocks/ipc.ts`、画面の `invoke` で揃っているかを確かめる。アプリのバージョンが `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` とロックファイルで揃っているかも確かめる。終わったフェーズ（`docs/requirements.md` の9章の「（完了：<版>）」）の作業文書と README に途中の記述が残っていないか、検証のスキルが開発ガイドに載っているか、`docs/` の文書がどこかからリンクされているかも確かめる
 - Lint（Rust）：`cargo fmt --check` と `cargo clippy -- -D warnings`（`src-tauri/` で実行）
-- Lint（Python）：`uvx ruff@0.17.3 check` と `uvx ruff@0.17.3 format --check`（`spikes/` は対象外）
+- Lint（Python）：`uvx ruff@0.17.3 check` と `uvx ruff@0.17.3 format --check`
 - CI：`.github/workflows/ci.yml`。push と pull request で、上のテストと Lint を流す。ジョブは web（lint、Vitest、build）、e2e、rust、python に分かれて並列に動く。e2e と rust は macOS、OS に左右されない web と python は ubuntu で流す。web はいつも流れ、ほかの3つは `changes` ジョブ（dorny/paths-filter）が変わったファイルを見て流すかを決める。e2e と rust は main への push でだけ流す。PR ではランナーの空きを待たず、同じ検査を push 前のフックで手元で流す
 - リリース：(1) `npm run version:set -- <版>` で `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` とロックファイルのバージョンをそろえる (2) `CHANGELOG.md` に `## [<版>] - <日付>` の項を書く (3) コミットして `main` に入れる (4) `git tag v<版>` を push する。`.github/workflows/release.yml` が、タグとバージョンと CHANGELOG の項を確かめてから `.app` を `Kura-<版>-arm64.zip` にし、CHANGELOG の項を説明にした GitHub Release を作る。`.app` は署名も公証もしない（`tauri.conf.json` のアドホック署名だけ）
-- モデルのリリース（類似画像検索。アプリのリリースとは別に、モデルを変えたときだけ利用者が行う）：アプリは `ml/model.json` の `url` からモデルをダウンロードし、`sha256` で確かめる。(1) モデルのファイルを `ml/model.json` の `file.name` の名前に写し、`shasum -a 256` が `sha256` と、`stat -f %z` が `size` と合うことを確かめる（SigLIP 2 の元は `onnx-community/siglip2-base-patch16-224-ONNX` の `onnx/vision_model.onnx`。スパイクで取った写しが `spikes/similarity/models/siglip2-b16.onnx` にある） (2) `gh release create models-1 --target main --latest=false --title "類似画像検索のモデル（models-1）" --notes "Kura の類似画像検索が使うモデルです。アプリが自動でダウンロードします。ライセンスは添えたファイルを見てください。" <モデルのファイル> ml/models-1/*.txt` で、モデルとライセンスの写し（`ml/models-1/`）を同じ Release に置く。`--latest=false` を外すと、アプリの最新の Release の印がこちらに移る (3) `curl -sIL <url> | grep -i '^content-length'` が `size` と合うことを確かめる。モデルを差し替えるときは、置いたファイルを上書きせず、新しいタグ（`models-2`）に置いて `ml/model.json` の `url`、`sha256`、`size` を直す。中身が変わるなら `model` の名前も変える（計算し直しの合図になる）
-- ポーズのモデル（`ml/model.json` の `kind` が `pose` の観点）は GitHub Release に置かない（再配布してよいと判断できなかった。`docs/tasks/phase3-design.md` の5章）。アプリが OpenMMLab の公式の配布先から zip を取り、`archive.member` の `.onnx` を取り出して置く。zip を差し替えるときは、Release の操作はなく、`ml/model.json` の該当する `files` の項目だけを直す：(1) 新しい zip の URL を `url` に書く (2) zip の `shasum -a 256` と `stat -f %z` を `archive.sha256` と `archive.size` に書く (3) `unzip -l <zip>` で中の `.onnx` のパスを `archive.member` に書く (4) `unzip -p <zip> <member> | shasum -a 256` と `unzip -p <zip> <member> | wc -c` を `sha256` と `size` に書き、`name` を新しいモデルの名前にする (5) `model` の名前を変える（計算し直しの合図になる）。設定の確認に出る大きさ（`model_size`）は zip の大きさの合計で数える
+- モデルのリリース（類似画像検索。アプリのリリースとは別に、モデルを変えたときだけ利用者が行う）：アプリは `ml/model.json` の `url` からモデルをダウンロードし、`sha256` で確かめる。(1) モデルのファイルを `ml/model.json` の `file.name` の名前に写し、`shasum -a 256` が `sha256` と、`stat -f %z` が `size` と合うことを確かめる（SigLIP 2 の元は `onnx-community/siglip2-base-patch16-224-ONNX` の `onnx/vision_model.onnx`。スパイクで取った写しが、手元の `spikes/similarity/models/siglip2-b16.onnx`（git の管理外）にある） (2) `gh release create models-1 --target main --latest=false --title "類似画像検索のモデル（models-1）" --notes "Kura の類似画像検索が使うモデルです。アプリが自動でダウンロードします。ライセンスは添えたファイルを見てください。" <モデルのファイル> ml/models-1/*.txt` で、モデルとライセンスの写し（`ml/models-1/`）を同じ Release に置く。`--latest=false` を外すと、アプリの最新の Release の印がこちらに移る (3) `curl -sIL <url> | grep -i '^content-length'` が `size` と合うことを確かめる。モデルを差し替えるときは、置いたファイルを上書きせず、新しいタグ（`models-2`）に置いて `ml/model.json` の `url`、`sha256`、`size` を直す。中身が変わるなら `model` の名前も変える（計算し直しの合図になる）
+- ポーズのモデル（`ml/model.json` の `kind` が `pose` の観点）は GitHub Release に置かない（再配布してよいと判断できなかった。`docs/adr/0020-download-models-on-demand.md`）。アプリが OpenMMLab の公式の配布先から zip を取り、`archive.member` の `.onnx` を取り出して置く。zip を差し替えるときは、Release の操作はなく、`ml/model.json` の該当する `files` の項目だけを直す：(1) 新しい zip の URL を `url` に書く (2) zip の `shasum -a 256` と `stat -f %z` を `archive.sha256` と `archive.size` に書く (3) `unzip -l <zip>` で中の `.onnx` のパスを `archive.member` に書く (4) `unzip -p <zip> <member> | shasum -a 256` と `unzip -p <zip> <member> | wc -c` を `sha256` と `size` に書き、`name` を新しいモデルの名前にする (5) `model` の名前を変える（計算し直しの合図になる）。設定の確認に出る大きさ（`model_size`）は zip の大きさの合計で数える
 
 ## 設計上の決まり
 
@@ -75,7 +74,6 @@ spikes/       使い捨てのプロトタイプ。結果は各 README と要件�
 - ファイルの移動や名前変更は、途中で失敗しても画像が失われない手順で行う。DB とファイルの不整合は検出できるようにする（NFR-06）。手順は「予定を `pending_ops` に記録 → 上書きしない rename → DB 更新」の3段階（`docs/requirements.md` の4章）。
 - 外部への通信は、URL からの取り込みと、初回のモデルのダウンロードだけにする（NFR-08）。
 - Rust 本体では println! を使わず、ログはログ用のクレートで出す。
-- spikes/ は参考用で、本体から import しない。
 
 ## 画面の決まり
 
