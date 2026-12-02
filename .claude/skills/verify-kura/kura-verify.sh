@@ -198,7 +198,7 @@ cmd_model() {
   [ -d "$dir/home" ] || die "$dir は起動していない。先に launch"
   local main; main=$(cd "$(git -C "$REPO" rev-parse --git-common-dir)/.." && pwd)
   [ "${2:-}" = pose ] && { model_pose "$1" "$main"; return; }
-  local src="${KURA_MODEL_SRC:-$main/spikes/similarity/models/siglip2-b16.onnx}"
+  local src="${KURA_MODEL_SRC:-$main/.claude/tmp/verify-kura/models/siglip2-b16.onnx}"
   [ -f "$src" ] || die "$src がない。KURA_MODEL_SRC にモデルのファイルを渡す"
   local name sha
   read -r name sha < <(python3 -I -c 'import json, sys
