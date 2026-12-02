@@ -46,7 +46,8 @@ spikes/       使い捨てのプロトタイプ。結果は各 README と要件�
 - 元が同じ画像の組の見え方の確認（本物のライブラリで利用者が流す。DB は読むだけで開く）：`uv run scripts/origin_group_sizes.py <ライブラリ> --ids <id> ...` で、しきい値ごとの組の大きさの分布と、指定した画像の入った組の大きさを出す。しきい値を変える前に、一番大きい組の枚数を確かめる。`uv run scripts/pair_similarity.py <ライブラリ> <ファイル名> ...` で、指定した画像どうしの内容の類似度と、特徴量の有無を出す
 - テスト（Rust）：`cargo test`（`src-tauri/` で実行）
 - テスト（Rust、別のファイルシステム）：`hdiutil create -size 64m -fs ExFAT -volname KURAEX <名前>.dmg` で作ったイメージを `hdiutil attach -nobrowse` でマウントし、`KURA_TEST_DIR=<マウント先> cargo test fileops` で同じテストを流す（HFS+ や大文字・小文字を区別する APFS も同じ）
-- テスト（画面の単体テスト）：`npm test`（Vitest。`src/**/*.test.ts` を流す）
+- テスト（画面の単体テスト）：`npm test`（Vitest。`src/**/*.test.ts` を流す）。保存のキューのプロパティベーステスト（`src/board/saveQueue.property.test.ts`、fast-check）も入る。落ちると、fast-check が seed、path と縮めた操作列を出す。`fc.assert` の引数に `seed` と `path` を渡すと、同じ操作列で流し直せる
+- ミューテーションテスト（保存のキュー）：`npm run test:mutation`（StrykerJS。`src/board/saveQueue.ts` だけを変異させ、約10秒。報告は `.claude/tmp/stryker/saveQueue.html`）。`npm run test:mutation:known` は、自動の変異では作られない既知の誤り（`scripts/check-save-queue-mutants.mjs`）を1つずつ入れて、プロパティベーステストが落ちることを確かめる。どちらも CI では流さない。結果の読み方は `verify-board-save` の SKILL.md
 - テスト（画面）：`npm run test:e2e`（モックの開発サーバーを Playwright の WebKit で開き、`test-results/` にスクリーンショット（`gallery.png` など）を保存する）
 - 見た目が変わっていないことの確認：変更の前のコードで `npm run test:e2e` と `npm run screenshots:save` を流して基準（`test-results-baseline/`）を作り、変更の後に `npm run test:e2e` と `npm run screenshots:compare` を流す。1バイトでも違う画像、増えた画像、減った画像を出す。e2e のスペックは `e2e/fixtures.ts` の `test` を使う。動きを止めて撮るので、同じ画面は同じ画像になる
 - ドキュメントのスクリーンショット：`KURA_DOCS_PHOTOS=<見本の写真のフォルダ> npm run docs:screenshots`（モックの開発サーバーに見本の写真を読ませ、Playwright の WebKit で開いて `docs/images/` に JPEG で撮り直す。`e2e/docs-screenshots.ts`。CI では流さない）
@@ -118,7 +119,7 @@ spikes/       使い捨てのプロトタイプ。結果は各 README と要件�
 | 検証のスキルを足したら CLAUDE.md と `docs/development.md` に載せる。役目を終えた文書は消す | `scripts/check-docs.mjs`（`verify-*` の名前、`docs/` の文書がリンクされているか） |
 | 整形をそろえる | lefthook（コミットするファイル）と CI の `prettier --check`、`cargo fmt --check`、ruff |
 | 画像を動かす途中で落ちても画像を失わない | 作り（`pending_ops` の3段階）、`fileops` のテスト、`verify-crash-safe-move` の TLA+ と `DRIFT` |
-| ボードの編集を失わず、未保存を「保存済み」と示さない | `saveQueue.test.ts`、`verify-board-save` の TLA+ と `DRIFT` |
+| ボードの編集を失わず、未保存を「保存済み」と示さない | `saveQueue.test.ts`、`saveQueue.property.test.ts`、`verify-board-save` の TLA+ と `DRIFT`。テストの検出力は `npm run test:mutation` と `test:mutation:known`（手で流す） |
 | DB の移行（`library.rs` の `MIGRATIONS`）は末尾に足すだけで、既存の版を書き換えない | `library.rs` のテスト（既存の版の SQL の SHA-256 を固定して比べる） |
 | 開発版が本物のライブラリのアプリのデータを使わない | 作り（開発版は `debug/` のアプリのデータ）。手で本物のライブラリを開いたときは、移行の前に `kura.db` の写しを残す |
 | 3a で計算した特徴量の値を変えない | `ml/tests` の値の比較（構図のエッジの合計は CPU の差を許す） |
