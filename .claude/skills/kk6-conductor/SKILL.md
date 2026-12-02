@@ -22,7 +22,7 @@ disable-model-invocation: true
 
 ### 2. まとまりとブリーフを用意する
 
-`phaseN-sessions.md` がない、または今回の範囲のまとまりが載っていなければ、`docs/tasks/phase3-sessions.md` と同じ形で書く。
+`phaseN-sessions.md` がない、または今回の範囲のまとまりが載っていなければ、次の形で書く。
 
 - まとまりの表：まとまり、タスク、内容、前提、並行、ブランチ
 - 分け方の理由：並行できるまとまりは、触るファイルが重ならないことを書く。`main.rs`、`src/mocks/ipc.ts`、`tauri.conf.json`、`Cargo.toml` に触れるまとまり同士は並行にしない

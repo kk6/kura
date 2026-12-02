@@ -1,16 +1,12 @@
 # ADR-0002: 機械学習の処理を別プロセスのワーカーにし、onedir の形で同梱する
 
-## Status
-
-accepted
-
 ## Date
 
 2026-11-15
 
 ## Context (Why)
 
-類似画像検索（5.6）の特徴量は、Python の機械学習のライブラリで計算する。利用者に uv や Python を入れてもらう前提にはしたくない。アプリの外部への通信は NFR-08 の範囲に限る。フェーズ1の前のスパイク（`spikes/tauri-python/`）で、Tauri から Python のワーカーを起動する方法を比べた。
+類似画像検索（5.6）の特徴量は、Python の機械学習のライブラリで計算する。利用者に uv や Python を入れてもらう前提にはしたくない。アプリの外部への通信は NFR-08 の範囲に限る。スパイク（`spikes/tauri-python/`）で、Tauri から Python のワーカーを起動する方法を比べた。
 
 ## Intent (What)
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const read = (path) => readFileSync(path, 'utf8')
@@ -87,13 +87,9 @@ const requirements = read('docs/requirements.md')
 const phases = [...requirements.matchAll(/^\d+\. \*\*フェーズ(\d+)：[^*]+\*\*(（完了：[\d.]+）)?$/gm)]
 const done = new Set(phases.filter((m) => m[2]).map((m) => m[1]))
 const open = phases.filter((m) => !m[2]).map((m) => m[1])
-for (const name of readdirSync('docs/tasks')) {
+for (const name of existsSync('docs/tasks') ? readdirSync('docs/tasks') : []) {
   const n = name.match(/^phase(\d+)/)?.[1]
-  if (!done.has(n)) continue
-  for (const word of ['確認待ち', '未着手', 'すべて未確認', 'に使う依頼案']) {
-    if (read(`docs/tasks/${name}`).includes(word))
-      problems.push(`フェーズ${n}は完了したのに、docs/tasks/${name} に「${word}」が残っている`)
-  }
+  if (done.has(n)) problems.push(`フェーズ${n}は完了したので、docs/tasks/${name} を消す`)
 }
 const notYet = read('README.md').match(/^## まだできないこと\n([\s\S]*?)^## /m)?.[1] ?? ''
 const listed = [...notYet.matchAll(/^- フェーズ(\d+)：/gm)].map((m) => m[1])

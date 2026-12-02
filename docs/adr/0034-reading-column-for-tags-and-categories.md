@@ -1,9 +1,5 @@
 # ADR-0034: タグとカテゴリの読み仮名を DB の列に持ち、照らすのは画面の wanakana で行う
 
-## Status
-
-accepted
-
 ## Date
 
 2026-11-28
