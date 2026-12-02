@@ -12,7 +12,7 @@
 - 2万枚の計算時間と、同梱するもの・ダウンロードするものの大きさが許せること
 - 画像どうしの質が同程度なら、日本語の文章を扱えるモデルを選ぶ。文章での検索（FR-607）と自動のタグ付け（FR-609）で、計算し直さずに済むため
 
-スパイク（`spikes/similarity/`）で、見本の写真88枚を使って比べた。
+スパイク（[`spikes/similarity/`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/similarity)）で、見本の写真88枚を使って比べた。
 
 ## Intent (What)
 
@@ -34,4 +34,4 @@
 ## Consequences
 
 - 計算は CLIP の約2.2倍かかる。サムネイル1枚で推論が約24ms（1スレッドでは約48ms）
-- 計測の結果は `spikes/similarity/README.md` にある
+- 計測の結果は [`spikes/similarity/README.md`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/similarity/README.md) にある

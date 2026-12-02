@@ -204,7 +204,7 @@ fn place_board(
 }
 
 /// ウィンドウ全体（タイトルバーを含む）の不透明度を変える（FR-707）。Tauri には全体に効く設定がないので
-/// NSWindow に直接渡す（spikes/board-native で確かめた方法）。クリックを背後へ通す設定には触れない
+/// NSWindow に直接渡す（https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/board-native で確かめた方法）。クリックを背後へ通す設定には触れない
 fn set_alpha(w: &WebviewWindow, alpha: f64) -> tauri::Result<()> {
     let window = w.clone();
     w.run_on_main_thread(move || match window.ns_window() {

@@ -94,7 +94,7 @@ Rustコアだけがライブラリに書き込みます。Pythonは画像を読�
 
 ### 実装方針
 
-技術的に確かでない点は、使い捨てのプロトタイプ（`spikes/`）で確かめてから本体に入れました。試した方法と計測の結果は各スパイクの README に、選んだ理由は ADR にあります。
+技術的に確かでない点は、使い捨てのプロトタイプ（スパイク）で確かめてから本体に入れました。スパイクは役目を終えたので消しました。試した方法と計測の結果は、[消す前のコミットの `spikes/`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes) に、選んだ理由は ADR にあります。
 
 **Pythonの処理の同梱**（[ADR-0002](adr/0002-ml-worker-onedir-bundle.md)、[ADR-0003](adr/0003-start-worker-on-demand.md)）
 
@@ -106,7 +106,7 @@ Rustコアだけがライブラリに書き込みます。Pythonは画像を読�
 
 - 一覧はライブラリを使わずに自前で作る。DBに保存した幅と高さから全体の配置を先に計算し、列ごとの二分探索で表示範囲を求め、表示範囲と上下1画面分だけを描く
 - サムネイルは `.kura/` の下のファイルを、Tauriのアセットプロトコルで直接読む。読み込み範囲（scope）は開いたライブラリの中に絞り、パスは正規化してから渡す。本体で読める範囲は5.5の「一覧の細部」にある
-- 計測の結果は `spikes/masonry-scroll/README.md` にある
+- 計測の結果は [`spikes/masonry-scroll/README.md`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/masonry-scroll/README.md) にある
 
 **移動の途中で止まった場合**（NFR-06、[ADR-0005](adr/0005-crash-safe-file-move.md)）
 
@@ -135,7 +135,7 @@ Rustコアだけがライブラリに書き込みます。Pythonは画像を読�
   - 写真の計測では、0.90 で、変形2079件のうち3件（どれもトリミング 75%。0.882、0.895、0.895）を取りこぼし、別の写真の27組（0.10%）を組にする。同じ撮影者の続きのカットが組に入ることがあり、組を整理するときに利用者が確かめる
   - 第2のしきい値 0.85 は、変形の最小値（0.882）を下回り、変形をすべて拾う。別の写真の組は、0.88 で46組、0.85 で115組（0.43%）、0.80 で556組（2.09%）、0.75 で1438組（5.41%）に増える。第2のしきい値は名前が写しの形の2枚だけに使うので、組になる別の写真はこれよりずっと少ない
   - ライブラリ全体から組を探す（FR-611）時間：2万件・768次元のダミーの特徴量（features.db から読む時間を含む）で 1.06〜1.40 秒（2026-11-24、Apple M5 Max、18スレッドで並べて比べる。リリースビルド）。測り方は `src-tauri/src/origin.rs` の `元が同じ画像の組の2万件の計測`（`cargo test --release 元が同じ画像の組の2万件の計測 -- --ignored --nocapture`）
-- 計測の結果は `spikes/similarity/README.md` と `spikes/pose/README.md` にある
+- 計測の結果は [`spikes/similarity/README.md`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/similarity/README.md) と [`spikes/pose/README.md`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/pose/README.md) にある
 
 ## 5. 機能要件
 
@@ -587,7 +587,7 @@ Rustコアだけがライブラリに書き込みます。Pythonは画像を読�
 
 #### ポーズ（3b）
 
-理由と比べた案は [ADR-0019](adr/0019-rtmpose-m-for-pose.md)、計測の結果は `spikes/pose/README.md` にある。
+理由と比べた案は [ADR-0019](adr/0019-rtmpose-m-for-pose.md)、計測の結果は [`spikes/pose/README.md`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/pose/README.md) にある。
 
 - 骨格推定は RTMPose-m にする。人物の枠を YOLOX-tiny で出し、枠ごとに RTMPose-m で関節（COCO 17点）を出すトップダウンの構成
 - サムネイル（幅320px）から計算する

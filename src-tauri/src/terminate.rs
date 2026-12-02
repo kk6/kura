@@ -1,6 +1,6 @@
 //! Dock の「終了」やログアウトなど、AppKit の terminate: から始まる終了も、ボードとメモの保存を待つ
 //! （FR-704、FR-411）。tao のアプリのデリゲートは applicationShouldTerminate: を持たず、AppKit はそのまま
-//! 終了させる。Tauri の ExitRequested もこの経路では届かない（spikes/board-native）。
+//! 終了させる。Tauri の ExitRequested もこの経路では届かない（https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/board-native）。
 //! そこでデリゲートにこのメソッドを足して「後で答える」を返し、保存を待ってから答える
 
 use std::sync::OnceLock;

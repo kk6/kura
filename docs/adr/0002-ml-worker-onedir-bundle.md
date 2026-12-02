@@ -6,7 +6,7 @@
 
 ## Context (Why)
 
-類似画像検索（5.6）の特徴量は、Python の機械学習のライブラリで計算する。利用者に uv や Python を入れてもらう前提にはしたくない。アプリの外部への通信は NFR-08 の範囲に限る。スパイク（`spikes/tauri-python/`）で、Tauri から Python のワーカーを起動する方法を比べた。
+類似画像検索（5.6）の特徴量は、Python の機械学習のライブラリで計算する。利用者に uv や Python を入れてもらう前提にはしたくない。アプリの外部への通信は NFR-08 の範囲に限る。スパイク（[`spikes/tauri-python/`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/tauri-python)）で、Tauri から Python のワーカーを起動する方法を比べた。
 
 ## Intent (What)
 
@@ -29,5 +29,5 @@
 ## Consequences
 
 - 利用者は追加のインストールなしで類似画像検索を使える
-- `.app` が大きくなる。ワーカーは onedir で112MB だった（`spikes/similarity/README.md`）
+- `.app` が大きくなる。ワーカーは onedir で112MB だった（[`spikes/similarity/README.md`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/similarity/README.md)）
 - リリースのビルドの前に、ワーカーのビルドが要る

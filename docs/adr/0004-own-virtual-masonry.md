@@ -6,7 +6,7 @@
 
 ## Context (Why)
 
-一覧は、縦横比を保つメイソンリー型でサムネイルを並べる（FR-501）。2万枚のライブラリでも、スクロールが引っかからずに動く必要がある（NFR-01）。画面は WKWebView で動く。スパイク（`spikes/masonry-scroll/`）で確かめた。
+一覧は、縦横比を保つメイソンリー型でサムネイルを並べる（FR-501）。2万枚のライブラリでも、スクロールが引っかからずに動く必要がある（NFR-01）。画面は WKWebView で動く。スパイク（[`spikes/masonry-scroll/`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/masonry-scroll)）で確かめた。
 
 ## Intent (What)
 
@@ -26,4 +26,4 @@
 ## Consequences
 
 - 配置の計算と表示範囲の計算を、自分で保守する
-- 計測の結果は `spikes/masonry-scroll/README.md` にある
+- 計測の結果は [`spikes/masonry-scroll/README.md`](https://github.com/kk6/kura/tree/3ac2b5490799b746cf8394110b8b750a1e18e32b/spikes/masonry-scroll/README.md) にある
