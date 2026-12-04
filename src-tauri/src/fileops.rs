@@ -217,6 +217,7 @@ fn drop_op(conn: &Connection, op: &PendingOp) -> Result<(), String> {
 }
 
 /// 予定1つを、実ファイルの位置に合わせて完了させるか取り消す。どちらとも決められなければ false を返し、予定を残す
+#[expect(clippy::disallowed_methods, reason = "移動を終えた一時ファイルを消す")]
 fn settle(lib: &mut Library, op: &PendingOp, apply: Apply) -> Result<bool, String> {
     let tmp = lib.root.join(tmp_path(op));
     if present(&tmp) {

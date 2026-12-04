@@ -27,3 +27,9 @@ pre-push:
       root: 'src-tauri/'
       glob: 'src-tauri/**'
       run: cargo clippy -- -D warnings && cargo test
+    crash-safe-move-drift:
+      glob: 'src-tauri/src/{fileops,library}.rs'
+      run: .claude/skills/verify-crash-safe-move/check.sh drift
+    board-save-drift:
+      glob: 'src/board/saveQueue.ts'
+      run: .claude/skills/verify-board-save/check.sh drift

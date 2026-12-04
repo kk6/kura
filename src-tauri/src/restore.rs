@@ -105,6 +105,7 @@ pub fn inspect(lib: &Library, src: &Path) -> Result<Inspected, String> {
     })
 }
 
+#[expect(clippy::disallowed_methods, reason = "戻しに使った DB の写しを消す")]
 pub fn restore(slot: &mut Option<Library>, src: &Path) -> Result<(), String> {
     let lib = slot.as_ref().ok_or("ライブラリを開いていません")?;
     let root = lib.root.clone();
@@ -175,6 +176,7 @@ pub fn restore(slot: &mut Option<Library>, src: &Path) -> Result<(), String> {
     }
 }
 
+#[expect(clippy::disallowed_methods, reason = "SQLite の WAL を消す")]
 fn remove_wal(db: &Path) -> Result<(), String> {
     for suffix in ["-wal", "-shm"] {
         let mut name = db.as_os_str().to_owned();
