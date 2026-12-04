@@ -2,7 +2,7 @@
 
 Claude Code の新しいセッションで Kura の開発を頼む方法と、結果の確かめ方をまとめています。
 
-Claude Code はセッションの始めに [CLAUDE.md](../CLAUDE.md) を読みます。技術構成、コマンド、画面の決まり、データの扱いは CLAUDE.md に記載されています。依頼のたびに繰り返す必要はありません。この文書では CLAUDE.md に記載していない「何をどう頼むか」を説明します。
+Claude Code はセッションの始めに [CLAUDE.md](../CLAUDE.md) を読みます。決まりの多くは検査（`npm run lint`、clippy、ruff、テスト、コミット前と push 前のフック）が守ります。コマンドと手順は [procedures.md](procedures.md) にあります。この文書では「何をどう頼むか」を説明します。
 
 ## 進め方
 
@@ -78,7 +78,7 @@ poteto-mode の `worker.md` は、ブリーフがはっきり上書きしない�
 
 > 詳細パネルの評価の星を、押したときにすぐ反映されるようにしてください。
 
-Claude は `docs/design.md` を読み、モックの画面のスクリーンショットで見た目を確かめます（CLAUDE.md の「画面の決まり」）。見た目の好みがあれば、言葉か参考のスクリーンショットで伝えます。
+Claude は `docs/design.md` を読み、モックの画面のスクリーンショットで見た目を確かめます。見た目の好みがあれば、言葉か参考のスクリーンショットで伝えます。
 
 ### ドキュメントだけを直す
 
@@ -88,7 +88,7 @@ Claude は `docs/design.md` を読み、モックの画面のスクリーンシ�
 
 > 次の版（利用者が指定）のリリースの準備をしてください。CHANGELOG には前の版からできるようになったことを書いてください。タグの push は自分でします。
 
-手順は CLAUDE.md の「リリース」にあります。タグを push すると GitHub Release が作成されるため、タグを push してよいかは頼むときにはっきり書きます。
+手順は [procedures.md](procedures.md) の「リリース」にあります。タグを push すると GitHub Release が作成されるため、タグを push してよいかは頼むときにはっきり書きます。
 
 ## 検証を頼む
 
@@ -133,7 +133,7 @@ Claude は `docs/design.md` を読み、モックの画面のスクリーンシ�
 - 開発版の準備：初回に `uv sync --project ml` を実行します。開発版のアプリ（`npm run tauri dev`）は `ml/.venv/bin/python -m kura_worker` でワーカーを起動します。`.venv` がないと、計算を始めるときにエラーになります
 - リリース用のビルド：`npm run worker:build` が、PyInstaller でワーカーを `ml/dist/kura-worker/` にまとめます。`npm run tauri build` の前にも自動で流れ、`.app` の `Contents/Resources/worker/` に入ります。uv が要ります。`.app` の中のワーカーは Python も uv も使いません
 - `npm run tauri dev` と `cargo test` はワーカーをビルドしません。`ml/dist/` がなくても通ります
-- `.app` の中のワーカーが動くかは、CLAUDE.md の「テスト（同梱したワーカー）」の手順で確かめます。モデルのファイルはリポジトリに入れません
+- `.app` の中のワーカーが動くかは、[procedures.md](procedures.md) の「テスト（同梱したワーカー）」の手順で確かめます。モデルのファイルはリポジトリに入れません
 
 ## 頼むときに伝えるとよいこと
 
@@ -152,6 +152,6 @@ Claude は `docs/design.md` を読み、モックの画面のスクリーンシ�
 
 ## 本物の資料について
 
-- Claude は本物の資料フォルダに触れません。これは CLAUDE.md の決まりに従うものであり、設定ですべてのアクセスを防いでいるわけではありません
+- Claude は本物の資料フォルダに触れません。`.claude/settings.json` で `~/Pictures/References/` の Read と Edit を止めていますが、Bash などほかの経路は防いでいません
 - `.claude/settings.json` が禁じているのは、`~/Pictures/References/` の下を Read と Edit のツールで読み書きすることだけです。Bash のコマンドからの読み取りや、ほかの場所にある資料フォルダは防げません。資料フォルダの場所をセッションの中で伝えないでください
 - 本物の資料を使った確認は利用者自身が行います。手順は、フェーズの通しの確認（`docs/tasks/phase<N>-check.md`）として Claude に書いてもらえます

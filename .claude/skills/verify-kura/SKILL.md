@@ -5,7 +5,7 @@ description: Kura（Tauri 2 の macOS デスクトップアプリ）の実アプ
 
 # Kura の実アプリでの検証
 
-Kura は Tauri 2 のデスクトップアプリ。画面は WKWebView の React、処理は Rust。モックの画面（`npm run dev:mock` と `npm run test:e2e`）は Rust を通らないので、ファイル・DB・取り込みに関わる変更はこの手順で実アプリを動かして確かめる。画面だけの変更なら、CLAUDE.md の Playwright のモックで足りる。
+Kura は Tauri 2 のデスクトップアプリ。画面は WKWebView の React、処理は Rust。モックの画面（`npm run dev:mock` と `npm run test:e2e`）は Rust を通らないので、ファイル・DB・取り込みに関わる変更はこの手順で実アプリを動かして確かめる。画面だけの変更なら、`npm run dev:mock` を Playwright で開いたモックで足りる。
 
 ヘルパー：`.claude/skills/verify-kura/kura-verify.sh`（リポジトリのルートから実行する。以下 `$V`）
 

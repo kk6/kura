@@ -5,6 +5,13 @@ import { join } from 'node:path'
 const problems = []
 const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean)
 
+const untracked = execFileSync('git', ['ls-files', '-z', '--others', '--exclude-standard'], { encoding: 'utf8' })
+  .split('\0')
+  .filter(Boolean)
+const SCRATCH = /(^|[/._-])(tmp|temp|scratch)([/._-]|$)|(^|\/)zz[-_]/i
+for (const path of [...tracked, ...untracked].filter((p) => SCRATCH.test(p)))
+  problems.push(`作業用の一時ファイルが残っている：${path}（消すか .claude/tmp/ に置く）`)
+
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|tiff?|bmp|avif)$/i
 const IMAGE_DIRS = ['docs/images/', 'src-tauri/icons/']
 const DOCS_IMAGE_MAX = 300 * 1024

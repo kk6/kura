@@ -113,7 +113,7 @@ for (const [line, n] of pending.matchAll(/^- \[ \] .*（[^）]*フェーズ(\d+)
 for (const name of (existsSync('.claude/skills') ? readdirSync('.claude/skills') : []).filter((n) =>
   n.startsWith('verify-'),
 )) {
-  for (const file of ['CLAUDE.md', 'docs/development.md']) {
+  for (const file of ['docs/development.md']) {
     if (!read(file).includes(name)) problems.push(`検証のスキル ${name} が ${file} に載っていない`)
   }
 }
