@@ -51,7 +51,7 @@ disable-model-invocation: true
 
 - 差分を読む：`git diff main...<ブランチ>`。ブリーフの「タスク」と「守ること」に合っているか
 - CI と同じコマンドを手元で流す：`npm run lint`、`npm test`、`npm run test:e2e`、Rust を変えたら `cargo fmt --check`、`cargo clippy -- -D warnings`、`cargo test`、Python を変えたら `uv run pytest` と ruff
-- CLAUDE.md の「検証のスキル」に当てはまる変更なら、そのスキルを流す（Rust のコマンド・DB・ファイル操作なら `verify-kura`）
+- Rust のコマンド・DB・ファイル操作の変更なら `verify-kura` を流す
 - ブリーフの「完了の条件」を1つずつ照らす
 
 テストの出力の要約は、読み取り専用のサブエージェント（`model: sonnet`）に任せてよい。

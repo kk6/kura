@@ -27,7 +27,7 @@ for (const name of css.keys()) {
 }
 
 const scripts = JSON.parse(read('package.json')).scripts
-for (const file of ['CLAUDE.md', 'README.md']) {
+for (const file of ['CLAUDE.md', 'README.md', 'docs/procedures.md'].filter(existsSync)) {
   for (const [, name] of read(file).matchAll(/npm run ([\w:-]+)/g)) {
     if (!(name in scripts)) problems.push(`${file} の npm run ${name} が package.json にない`)
   }
@@ -110,8 +110,10 @@ for (const [line, n] of pending.matchAll(/^- \[ \] .*（[^）]*フェーズ(\d+)
   if (done.has(n)) problems.push(`未決事項の「${line.slice(6, 46)}…」の時期が、終わったフェーズ${n}になっている`)
 }
 
-for (const name of readdirSync('.claude/skills').filter((n) => n.startsWith('verify-'))) {
-  for (const file of ['CLAUDE.md', 'docs/development.md']) {
+for (const name of (existsSync('.claude/skills') ? readdirSync('.claude/skills') : []).filter((n) =>
+  n.startsWith('verify-'),
+)) {
+  for (const file of ['docs/development.md']) {
     if (!read(file).includes(name)) problems.push(`検証のスキル ${name} が ${file} に載っていない`)
   }
 }

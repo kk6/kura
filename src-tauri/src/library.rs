@@ -25,6 +25,7 @@ pub fn thumb_path(root: &Path, hash: &str) -> PathBuf {
     thumbs_dir(root).join(format!("{hash}.jpg"))
 }
 
+#[expect(clippy::disallowed_methods, reason = "サムネイルを消す")]
 pub fn remove_thumb(root: &Path, hash: &str) {
     let thumb = thumb_path(root, hash);
     if let Err(e) = fs::remove_file(&thumb) {
@@ -220,6 +221,7 @@ pub fn create(root: &Path) -> Result<Library, String> {
     create_with(root, MIGRATIONS)
 }
 
+#[expect(clippy::disallowed_methods, reason = "作りかけの .kura/ を消す")]
 fn create_with(root: &Path, migrations: &[&str]) -> Result<Library, String> {
     let entries = fs::read_dir(root)
         .map_err(|e| format!("フォルダを読めません（{}、{e}）", root.display()))?;
@@ -346,6 +348,7 @@ pub fn backup(lib: &Library, dst: &Path) -> Result<(), String> {
     write_copy(&lib.conn, dst).map_err(|e| format!("管理情報をエクスポートできません（{e}）"))
 }
 
+#[expect(clippy::disallowed_methods, reason = "書きかけの DB の写しを消す")]
 pub(crate) fn write_copy(conn: &Connection, dst: &Path) -> Result<(), String> {
     let mut name = dst
         .file_name()

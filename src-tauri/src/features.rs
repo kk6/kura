@@ -106,6 +106,7 @@ fn floats(b: &[u8]) -> Vec<f32> {
 }
 
 impl Store {
+    #[expect(clippy::disallowed_methods, reason = "作り直す features.db を消す")]
     pub fn open(root: &Path, check: bool) -> Result<Store, String> {
         let file = path(root);
         let why = match Store::try_open(&file, check) {

@@ -136,6 +136,7 @@ pub fn apply_restore(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
     .map_err(err)
 }
 
+#[expect(clippy::disallowed_methods, reason = "ゴミ箱を空にする")]
 pub fn empty(lib: &mut Library) -> Result<Done, String> {
     let ids = {
         let mut stmt = lib
@@ -171,6 +172,7 @@ pub fn purge(lib: &mut Library, ids: &[i64]) -> Result<Done, String> {
     Ok(out)
 }
 
+#[expect(clippy::disallowed_methods, reason = "ゴミ箱の画像を完全に削除する")]
 fn purge_one(lib: &mut Library, id: i64) -> Result<(), String> {
     let (file_name, hash): (String, String) = lib
         .conn

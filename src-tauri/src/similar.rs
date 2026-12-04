@@ -210,6 +210,7 @@ static SCRATCH: AtomicU64 = AtomicU64::new(0);
 struct Scratch(PathBuf);
 
 impl Drop for Scratch {
+    #[expect(clippy::disallowed_methods, reason = "一時フォルダを消す")]
     fn drop(&mut self) {
         if let Err(e) = fs::remove_dir_all(&self.0) {
             log::warn!("一時フォルダを消せません（{}、{e}）", self.0.display());

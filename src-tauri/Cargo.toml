@@ -26,3 +26,7 @@ unicode-normalization = "0.1.26"
 [dev-dependencies]
 tauri = { version = "2", features = ["protocol-asset", "test"] }
 tempfile = "3.27.0"
+
+[lints.clippy]
+print_stdout = "deny"
+print_stderr = "deny"

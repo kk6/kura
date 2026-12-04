@@ -91,7 +91,7 @@ npx playwright install webkit
 
 開発やテストに、本物の資料フォルダを使わないでください。`npm run dev-library` で作ったダミーのライブラリを使います。
 
-テスト、Lint、整形のコマンドと、開発の決まりは [CLAUDE.md](CLAUDE.md) にまとめています。
+テスト、Lint、整形のコマンドと手順は [docs/procedures.md](docs/procedures.md) にまとめています。
 
 ### ドキュメントのスクリーンショット
 
@@ -114,7 +114,7 @@ KURA_DOCS_PHOTOS=<見本の写真のフォルダ> npm run docs:screenshots
 | [docs/adr/](docs/adr/README.md) | 設計判断の記録（ADR）。判断の理由と、比べて却下した案 |
 | [GLOSSARY.md](GLOSSARY.md) | 用語集 |
 | [docs/design.md](docs/design.md) | 画面のデザインの決まり |
-| [CLAUDE.md](CLAUDE.md) | 開発の決まりとコマンドの一覧 |
+| [docs/procedures.md](docs/procedures.md) | コマンドと手順の一覧 |
 | [docs/development.md](docs/development.md) | 開発ガイド。Claude Code への開発の依頼方法と、検証用スキルの使い方 |
 
 ## ライセンス

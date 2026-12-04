@@ -467,6 +467,10 @@ pub fn apply_trash_category(tx: &Transaction, op: &PendingOp) -> Result<(), Stri
     .map_err(err)
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "空のフォルダを消す前に Finder の .DS_Store だけを消す"
+)]
 fn prune(path: &Path) -> std::io::Result<bool> {
     let mut keep = false;
     for e in fs::read_dir(path)? {

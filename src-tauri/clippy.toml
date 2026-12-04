@@ -1,0 +1,5 @@
+allow-print-in-tests = true
+disallowed-methods = [
+  { path = "std::fs::remove_file", reason = "画像はゴミ箱へ移す。消してよいのは .kura/ の中の作業ファイルだけ" },
+  { path = "std::fs::remove_dir_all", reason = "画像はゴミ箱へ移す。消してよいのは .kura/ の中の作業ファイルだけ" },
+]

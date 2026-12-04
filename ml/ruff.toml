@@ -1,0 +1,13 @@
+extend = "../ruff.toml"
+src = ["."]
+
+[lint]
+extend-select = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"sqlite3".msg = "ライブラリの DB に書き込むのは Rust だけ。ワーカーは特徴量を返すだけにする"
+"shutil".msg = "ライブラリのファイルを変えるのは Rust だけ"
+"os.remove".msg = "ライブラリのファイルを変えるのは Rust だけ"
+"os.unlink".msg = "ライブラリのファイルを変えるのは Rust だけ"
+"os.rename".msg = "ライブラリのファイルを変えるのは Rust だけ"
+"os.replace".msg = "ライブラリのファイルを変えるのは Rust だけ"

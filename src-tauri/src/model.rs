@@ -73,6 +73,10 @@ pub fn prepare(
     Ok(())
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "検証に失敗したモデルのファイルを消す"
+)]
 pub fn fetch(
     url: &str,
     dir: &Path,

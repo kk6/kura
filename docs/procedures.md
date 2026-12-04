@@ -1,0 +1,34 @@
+# 開発の手順
+
+CLAUDE.md から外した、コマンドと手順の一覧。検査はコミット前と push 前のフック（`lefthook.yml`）と CI（`.github/workflows/ci.yml`）が流す。
+
+初回は `npm install` と `npx playwright install webkit` を実行する。`npm install` はコミット前のフック（lefthook）も入れる。コミット前のフックは、コミットするファイルだけを Prettier、ESLint、rustfmt、ruff にかける。push 前のフックは、push する変更に `src/` や `e2e/` があれば `npm run test:e2e` を、`src-tauri/` があれば `cargo clippy -- -D warnings` と `cargo test` を流す。`git blame` で整形だけのコミットを飛ばすには `git config blame.ignoreRevsFile .git-blame-ignore-revs` を実行する。
+
+- 開発サーバー（アプリ）：`npm run tauri dev`
+- 開発サーバー（Tauri のコマンドをモックに差し替えた画面だけ）：`npm run dev:mock`（http://localhost:5173）。モックの応答は `src/mocks/ipc.ts` に書く
+- ダミーライブラリの生成：`npm run dev-library -- <枚数>`（`dev-library/` に出力。空でないと止まる）
+- 元URLの記録（拡張属性）を付けたダミー画像の生成：`uv run scripts/gen_source_urls.py <出力先>`（macOS だけ。通常の取り込み・重複・Finder・補完の確認用に分けて作る）
+- 元が同じ画像（FR-610、FR-611）のしきい値の計測：(1) `uv run scripts/gen_same_origin.py <見本の写真のフォルダ> <出力先>` で、写真ごとに縮小・トリミング・彩度と明るさ・JPEG の再圧縮の写しを作る (2) 出力先を、`verify-kura` で隔離して起動したリリース版のライブラリの中に写し、類似画像検索を ON にして特徴量を計算させる (3) `uv run scripts/measure_same_origin.py <出力先> <ライブラリ>/.kura/features.db` で、変形の種類ごとと別の写真どうしの類似度の分布を出す。Pillow で真似たサムネイルは値がずれるので、アプリが計算した値を使う
+- 元が同じ画像の組の見え方の確認（本物のライブラリで利用者が流す。DB は読むだけで開く）：`uv run scripts/origin_group_sizes.py <ライブラリ> --ids <id> ...` で、しきい値ごとの組の大きさの分布と、指定した画像の入った組の大きさを出す。しきい値を変える前に、一番大きい組の枚数を確かめる。`uv run scripts/pair_similarity.py <ライブラリ> <ファイル名> ...` で、指定した画像どうしの内容の類似度と、特徴量の有無を出す
+- テスト（Rust）：`cargo test`（`src-tauri/` で実行）
+- テスト（Rust、別のファイルシステム）：`hdiutil create -size 64m -fs ExFAT -volname KURAEX <名前>.dmg` で作ったイメージを `hdiutil attach -nobrowse` でマウントし、`KURA_TEST_DIR=<マウント先> cargo test fileops` で同じテストを流す（HFS+ や大文字・小文字を区別する APFS も同じ）
+- テスト（画面の単体テスト）：`npm test`（Vitest。`src/**/*.test.ts` を流す）。保存のキューのプロパティベーステスト（`src/board/saveQueue.property.test.ts`、fast-check）も入る。落ちると、fast-check が seed、path と縮めた操作列を出す。`fc.assert` の引数に `seed` と `path` を渡すと、同じ操作列で流し直せる
+- ミューテーションテスト（保存のキュー）：`npm run test:mutation`（StrykerJS。`src/board/saveQueue.ts` だけを変異させ、約10秒。報告は `.claude/tmp/stryker/saveQueue.html`）。`npm run test:mutation:known` は、自動の変異では作られない既知の誤り（`scripts/check-save-queue-mutants.mjs`）を1つずつ入れて、プロパティベーステストが落ちることを確かめる。どちらも CI では流さない。結果の読み方は `verify-board-save` の SKILL.md
+- テスト（画面）：`npm run test:e2e`（モックの開発サーバーを Playwright の WebKit で開き、`test-results/` にスクリーンショット（`gallery.png` など）を保存する）
+- 見た目が変わっていないことの確認：変更の前のコードで `npm run test:e2e` と `npm run screenshots:save` を流して基準（`test-results-baseline/`）を作り、変更の後に `npm run test:e2e` と `npm run screenshots:compare` を流す。1バイトでも違う画像、増えた画像、減った画像を出す。e2e のスペックは `e2e/fixtures.ts` の `test` を使う。動きを止めて撮るので、同じ画面は同じ画像になる
+- ドキュメントのスクリーンショット：`KURA_DOCS_PHOTOS=<見本の写真のフォルダ> npm run docs:screenshots`（モックの開発サーバーに見本の写真を読ませ、Playwright の WebKit で開いて `docs/images/` に JPEG で撮り直す。`e2e/docs-screenshots.ts`。CI では流さない）
+- ワーカーのビルド：`npm run worker:build`（PyInstaller の onedir で `ml/dist/kura-worker/` に作る。`npm run tauri build` の前にも自動で流れ、`.app` の `Contents/Resources/worker/` に入る。`tauri dev` と `cargo test` はビルドしない。`src-tauri/build.rs` が空の `ml/dist/kura-worker/` を作るので、なくてもビルドは止まらない）
+- テスト（同梱したワーカー）：`npm run tauri build` の後に、`.app` の `Contents/Resources/worker/` の `kura-worker` と `model.json`、モデルを置いたフォルダを `KURA_WORKER`、`KURA_MANIFEST`、`KURA_MODEL_DIR` に渡し、`PATH=/usr/bin:/bin "$(command -v cargo)" test 同梱したワーカー -- --ignored`（`src-tauri/` で実行。uv のない `PATH` で流す）。モデルは `model.json` の `file.name` の名前で置く
+- テスト（Python）：`uv run pytest`（`ml/` で実行）
+- ワーカー（特徴量の計算）：初回に `uv sync --project ml` を実行する。開発版のアプリ（`npm run tauri dev`）は `ml/.venv/bin/python -m kura_worker` でワーカーを起動するので、`.venv` がないと計算を始められない。リポジトリのルートから `ml/.venv/bin/python -m kura_worker --manifest ml/model.json --model-dir <モデルのフォルダ>` で起動し、標準入力と標準出力で1行1件の JSON をやりとりする（形は `ml/src/kura_worker/__main__.py` と `src-tauri/src/worker.rs`）
+- テスト（scripts/）：`uv run --with pillow --with numpy --with pytest pytest scripts/`
+- 整形（TypeScript と設定ファイル）：`npm run format`（Prettier）
+- 整形（Rust）：`cargo fmt`（`src-tauri/` で実行）
+- 整形（Python）：`uvx ruff@0.17.3 format`
+- Lint（TypeScript）：`npm run lint`（型検査、ESLint、Prettier の整形の確認、トークン以外の値の検出、ドキュメントの食い違いの検出）。ドキュメントの検査（`scripts/check-docs.mjs`）は、`docs/design.md` のトークンの表と `tokens.css` の名前と値、この CLAUDE.md と README.md の `npm run` のコマンドが `package.json` にあるか、Tauri のコマンド名が `main.rs` の `generate_handler!`、`src/mocks/ipc.ts`、画面の `invoke` で揃っているかを確かめる。アプリのバージョンが `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` とロックファイルで揃っているかも確かめる。終わったフェーズ（`docs/requirements.md` の9章の「（完了：<版>）」）の作業文書と README に途中の記述が残っていないか、検証のスキルが開発ガイドに載っているか、`docs/` の文書がどこかからリンクされているかも確かめる
+- Lint（Rust）：`cargo fmt --check` と `cargo clippy -- -D warnings`（`src-tauri/` で実行）
+- Lint（Python）：`uvx ruff@0.17.3 check` と `uvx ruff@0.17.3 format --check`
+- CI：`.github/workflows/ci.yml`。push と pull request で、上のテストと Lint を流す。ジョブは web（lint、Vitest、build）、e2e、rust、python に分かれて並列に動く。e2e と rust は macOS、OS に左右されない web と python は ubuntu で流す。web はいつも流れ、ほかの3つは `changes` ジョブ（dorny/paths-filter）が変わったファイルを見て流すかを決める。e2e と rust は main への push でだけ流す。PR ではランナーの空きを待たず、同じ検査を push 前のフックで手元で流す
+- リリース：(1) `npm run version:set -- <版>` で `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` とロックファイルのバージョンをそろえる (2) `CHANGELOG.md` に `## [<版>] - <日付>` の項を書く (3) コミットして `main` に入れる (4) `git tag v<版>` を push する。`.github/workflows/release.yml` が、タグとバージョンと CHANGELOG の項を確かめてから `.app` を `Kura-<版>-arm64.zip` にし、CHANGELOG の項を説明にした GitHub Release を作る。`.app` は署名も公証もしない（`tauri.conf.json` のアドホック署名だけ）
+- モデルのリリース（類似画像検索。アプリのリリースとは別に、モデルを変えたときだけ利用者が行う）：アプリは `ml/model.json` の `url` からモデルをダウンロードし、`sha256` で確かめる。(1) モデルのファイルを `ml/model.json` の `file.name` の名前に写し、`shasum -a 256` が `sha256` と、`stat -f %z` が `size` と合うことを確かめる（SigLIP 2 の元は `onnx-community/siglip2-base-patch16-224-ONNX` の `onnx/vision_model.onnx`。手元の写しが `.claude/tmp/verify-kura/models/siglip2-b16.onnx`（git の管理外）にある） (2) `gh release create models-1 --target main --latest=false --title "類似画像検索のモデル（models-1）" --notes "Kura の類似画像検索が使うモデルです。アプリが自動でダウンロードします。ライセンスは添えたファイルを見てください。" <モデルのファイル> ml/models-1/*.txt` で、モデルとライセンスの写し（`ml/models-1/`）を同じ Release に置く。`--latest=false` を外すと、アプリの最新の Release の印がこちらに移る (3) `curl -sIL <url> | grep -i '^content-length'` が `size` と合うことを確かめる。モデルを差し替えるときは、置いたファイルを上書きせず、新しいタグ（`models-2`）に置いて `ml/model.json` の `url`、`sha256`、`size` を直す。中身が変わるなら `model` の名前も変える（計算し直しの合図になる）
+- ポーズのモデル（`ml/model.json` の `kind` が `pose` の観点）は GitHub Release に置かない（再配布してよいと判断できなかった。`docs/adr/0020-download-models-on-demand.md`）。アプリが OpenMMLab の公式の配布先から zip を取り、`archive.member` の `.onnx` を取り出して置く。zip を差し替えるときは、Release の操作はなく、`ml/model.json` の該当する `files` の項目だけを直す：(1) 新しい zip の URL を `url` に書く (2) zip の `shasum -a 256` と `stat -f %z` を `archive.sha256` と `archive.size` に書く (3) `unzip -l <zip>` で中の `.onnx` のパスを `archive.member` に書く (4) `unzip -p <zip> <member> | shasum -a 256` と `unzip -p <zip> <member> | wc -c` を `sha256` と `size` に書き、`name` を新しいモデルの名前にする (5) `model` の名前を変える（計算し直しの合図になる）。設定の確認に出る大きさ（`model_size`）は zip の大きさの合計で数える
