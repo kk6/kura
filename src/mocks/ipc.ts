@@ -20,6 +20,8 @@ const openLibrary: Handler = (args) => {
 }
 
 const createLibrary: Handler = (args) => {
+  if (args?.kind !== 'image' && args?.kind !== 'clip') throw `ライブラリの種類が分かりません（${args?.kind}）`
+  console.info(`create_library: ${args.kind}`)
   created = true
   return args?.path
 }

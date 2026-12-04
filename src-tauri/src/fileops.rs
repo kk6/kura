@@ -293,7 +293,7 @@ mod tests {
             Some(base) => tempfile::tempdir_in(base).unwrap(),
             None => tempfile::tempdir().unwrap(),
         };
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         lib.conn
             .execute_batch("CREATE TABLE items(id INTEGER PRIMARY KEY, path TEXT NOT NULL)")
             .unwrap();

@@ -5,11 +5,17 @@ import Status from './Status'
 import './LibrarySelect.css'
 
 export type OpenCommand = 'create_library' | 'open_library'
+export type LibraryKind = 'image' | 'clip'
+
+const KINDS: [LibraryKind, string][] = [
+  ['image', '画像のライブラリ'],
+  ['clip', '.clip のライブラリ'],
+]
 
 type Props = {
   recent: string[]
   error?: string
-  onOpen: (command: OpenCommand, path: string) => void
+  onOpen: (command: OpenCommand, path: string, kind?: LibraryKind) => void
   onForget: (path: string) => void
 }
 
@@ -17,6 +23,7 @@ const folderName = (path: string) => path.split('/').filter(Boolean).pop() ?? pa
 
 export default function LibrarySelect({ recent, error, onOpen, onForget }: Props) {
   const [missing, setMissing] = useState<string[]>([])
+  const [kind, setKind] = useState<LibraryKind>('image')
   useEffect(() => {
     let current = true
     invoke<string[]>('missing_recent_libraries').then((m) => current && setMissing(m))
@@ -39,7 +46,7 @@ export default function LibrarySelect({ recent, error, onOpen, onForget }: Props
       })
       if (!ok) return
     }
-    onOpen(command, path)
+    onOpen(command, path, command === 'create_library' ? kind : undefined)
   }
 
   return (
@@ -54,6 +61,18 @@ export default function LibrarySelect({ recent, error, onOpen, onForget }: Props
         )}
 
         <div className="select__actions">
+          <select
+            className="select__kind"
+            aria-label="作るライブラリの種類"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as LibraryKind)}
+          >
+            {KINDS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
           <button type="button" className="button button--primary" onClick={() => pick('create_library')}>
             新しいライブラリを作る
           </button>

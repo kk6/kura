@@ -508,7 +508,7 @@ pub(crate) mod tests {
             Some(base) => tempfile::tempdir_in(base).unwrap(),
             None => tempfile::tempdir().unwrap(),
         };
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         (dir, lib)
     }
 

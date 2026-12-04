@@ -118,7 +118,7 @@ mod tests {
 
     fn setup() -> (TempDir, Library) {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         (dir, lib)
     }
 
@@ -129,7 +129,7 @@ mod tests {
     #[test]
     fn 保存した条件は名前の順に一覧に出て開き直しても残る() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let b = create(&lib, "座り", r#"{"tags":[1]}"#).unwrap();
         create(&lib, "あおり", r#"{"text":"手"}"#).unwrap();
         assert_eq!(b.name, "座り");

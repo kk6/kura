@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import { useEffect, useState } from 'react'
 import Gallery from './Gallery'
 import type { Settings } from './galleryTypes'
-import LibrarySelect, { type OpenCommand } from './LibrarySelect'
+import LibrarySelect, { type LibraryKind, type OpenCommand } from './LibrarySelect'
 
 type Screen =
   { kind: 'loading' } | { kind: 'select'; error?: string } | { kind: 'gallery'; path: string; opened: number }
@@ -24,9 +24,10 @@ export default function App() {
     }
   }
 
-  async function openLibrary(command: OpenCommand, path: string) {
+  async function openLibrary(command: OpenCommand, path: string, kind?: LibraryKind) {
     try {
-      setScreen({ kind: 'gallery', path: await invoke<string>(command, { path }), opened: Date.now() })
+      const args = kind ? { path, kind } : { path }
+      setScreen({ kind: 'gallery', path: await invoke<string>(command, args), opened: Date.now() })
     } catch (e) {
       setScreen({ kind: 'select', error: String(e) })
     }
