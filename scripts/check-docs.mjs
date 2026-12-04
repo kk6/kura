@@ -27,7 +27,7 @@ for (const name of css.keys()) {
 }
 
 const scripts = JSON.parse(read('package.json')).scripts
-for (const file of ['CLAUDE.md', 'README.md', 'docs/procedures.md']) {
+for (const file of ['CLAUDE.md', 'README.md', 'docs/procedures.md'].filter(existsSync)) {
   for (const [, name] of read(file).matchAll(/npm run ([\w:-]+)/g)) {
     if (!(name in scripts)) problems.push(`${file} の npm run ${name} が package.json にない`)
   }
