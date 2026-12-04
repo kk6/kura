@@ -4,6 +4,7 @@ import { CategorySelect, TagEditor } from './Classify'
 import { useFlush } from './flush'
 import { Icon, ICONS } from './icons'
 import { dateTime } from './dateTime'
+import { previewPath } from './preview'
 import Status from './Status'
 import type { Category, Detail as DetailData, Image, Tag } from './galleryTypes'
 import './Detail.css'
@@ -278,7 +279,7 @@ export default function Detail(props: Props) {
         <>
           <div className="detail__preview">
             <img
-              src={convertFileSrc(`${root}/.kura/thumbs/${image.hash}.jpg`)}
+              src={convertFileSrc(previewPath(root, image, detail?.path))}
               alt={`${image.file_name} のプレビュー`}
               title="ダブルクリックで拡大表示"
               onDoubleClick={props.onOpen}
