@@ -210,7 +210,7 @@ export function TagEditor({
     <>
       {on &&
         (on.length ? (
-          <ul className="detail__tags">
+          <ul className="detail__tags" aria-label="付いているタグ">
             {on.map((t) => (
               <li key={t.id} className="tag">
                 {t.name}

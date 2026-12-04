@@ -14,9 +14,14 @@ test('画像を選ぶと詳細パネルに詳細を出す', async ({ page }) => 
   await expect(detail.getByRole('img', { name: 'ref_00001.jpg のプレビュー' })).toBeVisible()
   const category = detail.getByRole('combobox', { name: 'カテゴリ' })
   await expect(category).toHaveValue('未分類')
-  await expect(detail.getByRole('listitem')).toHaveText(['あおり', '座り'])
+  await expect(detail.getByRole('list', { name: '付いているタグ' }).getByRole('listitem')).toHaveText([
+    'あおり',
+    '座り',
+  ])
   await expect(detail).toContainText('元URLhttps://example.com/gallery/pose')
   await expect(detail).toContainText(/JPEG ・ \d+ × \d+ ・ 177 KB/)
+  await expect(detail.getByRole('list', { name: '主要な色' }).getByRole('listitem')).toHaveCount(3)
+  await expect(detail.getByRole('listitem', { name: /^#[0-9a-f]{6}（46%）$/ })).toBeVisible()
   await expect(detail).toContainText(/取り込み日\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}/)
   await expect(detail).toContainText('腕の角度と')
   expect(await selectedNames(page)).toEqual(['ref_00001.jpg'])

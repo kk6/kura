@@ -13,6 +13,7 @@ mod menu;
 mod merge;
 mod model;
 mod origin;
+mod palette;
 mod recent;
 mod restore;
 mod settings;

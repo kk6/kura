@@ -138,6 +138,10 @@ const imageDetail: Handler = (args) => {
     file_size: 180_000 + image.id * 1000,
     source: SOURCES[image.id] ?? null,
     similar: stored('mock.settings', DEFAULT_SETTINGS).similarity_enabled && computedImages().includes(image),
+    palette: [0.46, 0.27, 0.15].map((share, k) => {
+      const [r, g, b] = [1, 3, 5].map((at) => image.color.slice(at, at + 2))
+      return { color: `#${[r + g + b, g + b + r, b + r + g][k]}`, share }
+    }),
   }
 }
 

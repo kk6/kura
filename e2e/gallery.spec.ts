@@ -92,7 +92,9 @@ test('検索・選択・拡大表示・タグ付け・ゴミ箱・設定をキ�
   await expect(tagInput).toHaveValue('')
   await page.keyboard.type('手元')
   await page.keyboard.press('Enter')
-  await expect(detail.getByRole('listitem').filter({ hasText: '手元' })).toBeVisible()
+  await expect(
+    detail.getByRole('list', { name: '付いているタグ' }).getByRole('listitem').filter({ hasText: '手元' }),
+  ).toBeVisible()
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
 
   await page.keyboard.press('Meta+a')
