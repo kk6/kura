@@ -29,6 +29,22 @@
   color: var(--color-text-faint);
 }
 
+.detail__palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.detail__palette li {
+  width: var(--size-control-sm);
+  height: var(--size-control-sm);
+  border: var(--border);
+  border-radius: var(--radius-sm);
+}
+
 .detail__empty {
   margin: 0;
   color: var(--color-text-sub);

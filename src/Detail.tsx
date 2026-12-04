@@ -295,6 +295,14 @@ export default function Detail(props: Props) {
             {format(image.file_name)} ・ {image.width} × {image.height}
             {detail && ` ・ ${fileSize(detail.file_size)}`}
           </p>
+          {!!detail?.palette.length && (
+            <ul className="detail__palette" aria-label="主要な色">
+              {detail.palette.map((s, i) => {
+                const label = `${s.color}（${Math.round(s.share * 100)}%）`
+                return <li key={i} style={{ background: s.color }} title={label} aria-label={label} />
+              })}
+            </ul>
+          )}
           <Rating image={image} onRate={onRate} />
           {error && <Status kind="error">詳細を読めません（{error}）</Status>}
           <dl className="detail__fields">

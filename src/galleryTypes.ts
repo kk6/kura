@@ -24,6 +24,7 @@ export type Detail = {
   file_size: number
   source: { image_url: string | null; page_url: string | null; link: string | null } | null
   similar: boolean
+  palette: { color: string; share: number }[]
 }
 
 export type CountedTag = Tag & { count: number }

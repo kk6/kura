@@ -5,7 +5,8 @@ use rusqlite::OptionalExtension;
 use serde::Serialize;
 
 use crate::category;
-use crate::library::{err, Library};
+use crate::library::{self, err, Library};
+use crate::palette;
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Image {
@@ -151,16 +152,38 @@ pub struct Detail {
     pub file_size: i64,
     pub source: Option<Source>,
     pub similar: bool,
+    pub palette: Vec<palette::Swatch>,
+}
+
+fn palette_of(lib: &Library, hash: &str) -> Vec<palette::Swatch> {
+    let path = library::thumb_path(&lib.root, hash);
+    match image::open(&path) {
+        Ok(img) => palette::extract(&img.to_rgb8()),
+        Err(e) => {
+            log::warn!(
+                "サムネイルを読めないので主要な色を出しません（{}、{e}）",
+                path.display()
+            );
+            Vec::new()
+        }
+    }
 }
 
 pub fn detail(lib: &Library, id: i64) -> Result<Detail, String> {
     let conn = &lib.conn;
-    let (file_name, category_id, file_size) = conn
+    let (file_name, category_id, file_size, hash) = conn
         .query_row(
-            "SELECT file_name, category_id, file_size FROM images
+            "SELECT file_name, category_id, file_size, hash FROM images
              WHERE id = ?1 AND deleted_at IS NULL",
             [id],
-            |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?)),
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            },
         )
         .optional()
         .map_err(err)?
@@ -189,6 +212,7 @@ pub fn detail(lib: &Library, id: i64) -> Result<Detail, String> {
         file_size,
         source,
         similar: false,
+        palette: palette_of(lib, &hash),
     })
 }
 
@@ -335,8 +359,41 @@ mod tests {
                     link: Some("https://example.com/".into()),
                 }),
                 similar: false,
+                palette: Vec::new(),
             }
         );
+    }
+
+    #[test]
+    fn 詳細はサムネイルから主要な色を割合の多い順に返す() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = library::create(dir.path()).unwrap();
+        let a = insert_image(&lib, "a.jpg", None, false);
+        std::fs::create_dir_all(library::thumbs_dir(dir.path())).unwrap();
+        image::RgbImage::from_fn(100, 40, |x, _| {
+            image::Rgb(if x < 75 {
+                [240, 240, 240]
+            } else {
+                [20, 40, 200]
+            })
+        })
+        .save(library::thumb_path(dir.path(), "a.jpg"))
+        .unwrap();
+
+        let palette = detail(&lib, a).unwrap().palette;
+
+        assert_eq!(palette.len(), 2, "{palette:?}");
+        assert!((palette[0].share - 0.75).abs() < 0.02, "{palette:?}");
+        assert!((palette[1].share - 0.25).abs() < 0.02, "{palette:?}");
+    }
+
+    #[test]
+    fn サムネイルを読めなければ主要な色は空にして詳細は返す() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = library::create(dir.path()).unwrap();
+        let a = insert_image(&lib, "a.jpg", None, false);
+
+        assert_eq!(detail(&lib, a).unwrap().palette, Vec::new());
     }
 
     #[test]
