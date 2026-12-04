@@ -123,7 +123,7 @@ mod tests {
 
     fn setup(names: &[&str]) -> (tempfile::TempDir, Library) {
         let dir = tempfile::tempdir().unwrap();
-        let mut lib = crate::library::create(dir.path()).unwrap();
+        let mut lib = crate::library::create(dir.path(), crate::library::Kind::Image).unwrap();
         for (i, name) in names.iter().enumerate() {
             RgbImage::from_pixel(4, 4, Rgb([i as u8 * 10, 0, 0]))
                 .save_with_format(lib.root.join("_未分類").join(name), image::ImageFormat::Png)

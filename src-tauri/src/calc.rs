@@ -432,7 +432,9 @@ mod tests {
 
     fn rig_with(threaded: bool) -> Rig {
         let dir = tempfile::tempdir().unwrap();
-        let lib = Arc::new(Mutex::new(Some(library::create(dir.path()).unwrap())));
+        let lib = Arc::new(Mutex::new(Some(
+            library::create(dir.path(), crate::library::Kind::Image).unwrap(),
+        )));
         let enabled = Arc::new(AtomicBool::new(true));
         let start_fails = Arc::new(AtomicBool::new(false));
         let starts = Arc::new(AtomicUsize::new(0));
@@ -902,7 +904,7 @@ mod tests {
         let r = rig();
         r.add("A", 1);
         let other = tempfile::tempdir().unwrap();
-        let next = library::create(other.path()).unwrap();
+        let next = library::create(other.path(), crate::library::Kind::Image).unwrap();
         let slot = Arc::new(Mutex::new(Some(next)));
         let lib = r.lib.clone();
         let s = slot.clone();
@@ -956,7 +958,7 @@ mod tests {
         r.pass();
         r.behave(|_| good());
         let other = tempfile::tempdir().unwrap();
-        *lock(&r.lib) = Some(library::create(other.path()).unwrap());
+        *lock(&r.lib) = Some(library::create(other.path(), crate::library::Kind::Image).unwrap());
         r.add("A", 1);
 
         r.pass();

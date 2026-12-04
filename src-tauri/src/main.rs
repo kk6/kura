@@ -597,9 +597,10 @@ fn create_library(
     current: State<Current>,
     calc: State<calc::Calc>,
     path: PathBuf,
+    kind: library::Kind,
 ) -> Result<PathBuf, String> {
     release(&current, &calc);
-    activate(&app, &current, library::create(&path))
+    activate(&app, &current, library::create(&path, kind))
 }
 
 #[tauri::command]

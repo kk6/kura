@@ -39,9 +39,23 @@ test('見つからないライブラリだけに「一覧から外す」を出�
 })
 
 test('ライブラリを新しく作るとギャラリー画面を出す', async ({ page }) => {
+  const created: string[] = []
+  page.on('console', (m) => m.text().startsWith('create_library:') && created.push(m.text()))
   await page.goto('/')
+  await expect(page.getByRole('combobox', { name: '作るライブラリの種類' })).toHaveValue('image')
   await page.getByRole('button', { name: '新しいライブラリを作る' }).click()
   await expect(page.getByRole('banner')).toBeVisible()
+  expect(created).toEqual(['create_library: image'])
+})
+
+test('種類に .clip を選んで作ると、.clip のライブラリを作る', async ({ page }) => {
+  const created: string[] = []
+  page.on('console', (m) => m.text().startsWith('create_library:') && created.push(m.text()))
+  await page.goto('/')
+  await page.getByRole('combobox', { name: '作るライブラリの種類' }).selectOption('.clip のライブラリ')
+  await page.getByRole('button', { name: '新しいライブラリを作る' }).click()
+  await expect(page.getByRole('banner')).toBeVisible()
+  expect(created).toEqual(['create_library: clip'])
 })
 
 test('一覧からライブラリを開くとギャラリー画面の枠が表示される', async ({ page }) => {

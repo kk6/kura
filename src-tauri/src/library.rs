@@ -168,7 +168,28 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         name_key TEXT NOT NULL UNIQUE,
         filter TEXT NOT NULL CHECK(json_valid(filter))
     )",
+    "CREATE TABLE library(
+        id INTEGER PRIMARY KEY CHECK(id = 1),
+        kind TEXT NOT NULL CHECK(kind IN ('image', 'clip'))
+    );
+    INSERT INTO library(id, kind) VALUES (1, 'image')",
 ];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Image,
+    Clip,
+}
+
+impl Kind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Kind::Image => "image",
+            Kind::Clip => "clip",
+        }
+    }
+}
 
 pub struct Library {
     pub root: PathBuf,
@@ -188,6 +209,18 @@ impl Library {
             self.features_suspect = false;
         }
         Ok(self.features.as_mut().expect("直前に開いた"))
+    }
+
+    pub fn kind(&self) -> Result<Kind, String> {
+        let kind: String = self
+            .conn
+            .query_row("SELECT kind FROM library", [], |r| r.get(0))
+            .map_err(err)?;
+        match kind.as_str() {
+            "clip" => Ok(Kind::Clip),
+            "image" => Ok(Kind::Image),
+            other => Err(format!("ライブラリの種類が分かりません（{other}）")),
+        }
     }
 
     /// 使っている途中のエラーではファイルを消さない。外付けドライブが外れたときも DB が壊れたように見えるため
@@ -217,12 +250,12 @@ pub(crate) fn err(e: impl Display) -> String {
     e.to_string()
 }
 
-pub fn create(root: &Path) -> Result<Library, String> {
-    create_with(root, MIGRATIONS)
+pub fn create(root: &Path, kind: Kind) -> Result<Library, String> {
+    create_with(root, MIGRATIONS, kind)
 }
 
 #[expect(clippy::disallowed_methods, reason = "作りかけの .kura/ を消す")]
-fn create_with(root: &Path, migrations: &[&str]) -> Result<Library, String> {
+fn create_with(root: &Path, migrations: &[&str], kind: Kind) -> Result<Library, String> {
     let entries = fs::read_dir(root)
         .map_err(|e| format!("フォルダを読めません（{}、{e}）", root.display()))?;
     for entry in entries {
@@ -235,7 +268,13 @@ fn create_with(root: &Path, migrations: &[&str]) -> Result<Library, String> {
     let result = (|| {
         fs::create_dir(&kura).map_err(err)?;
         fs::create_dir(&uncategorized).map_err(err)?;
-        connect(root, migrations)
+        let lib = connect(root, migrations)?;
+        if kind != Kind::Image {
+            lib.conn
+                .execute("UPDATE library SET kind = ?1", [kind.as_str()])
+                .map_err(err)?;
+        }
+        Ok(lib)
     })();
     if result.is_err() {
         let _ = fs::remove_dir_all(&kura);
@@ -455,7 +494,7 @@ mod tests {
     #[test]
     fn ライブラリを使う途中でpanicしても次からは使える() {
         let dir = tempfile::tempdir().unwrap();
-        let m = Mutex::new(Some(create(dir.path()).unwrap()));
+        let m = Mutex::new(Some(create(dir.path(), Kind::Image).unwrap()));
         let r = std::panic::catch_unwind(|| {
             m.with(|_| -> Result<(), String> { panic!("途中で止まる") })
         });
@@ -567,7 +606,7 @@ mod tests {
     #[test]
     fn 空のフォルダにライブラリを作ると管理フォルダとdbと未分類ができる() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = create(dir.path()).unwrap();
+        let lib = create(dir.path(), Kind::Image).unwrap();
 
         assert_eq!(entries(dir.path()), [KURA_DIR, UNCATEGORIZED_DIR]);
         assert!(dir.path().join(".kura/kura.db").is_file());
@@ -587,7 +626,7 @@ mod tests {
     #[test]
     fn 排他モードで開き書き込んでも共有メモリのファイルを作らない() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = create(dir.path()).unwrap();
+        let lib = create(dir.path(), Kind::Image).unwrap();
         lib.conn
             .execute("INSERT INTO tags(name) VALUES ('t')", [])
             .unwrap();
@@ -604,7 +643,7 @@ mod tests {
     #[test]
     fn 開いている間は同じライブラリをもう一度開けず閉じれば開ける() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = create(dir.path()).unwrap();
+        let lib = create(dir.path(), Kind::Image).unwrap();
 
         let e = open(dir.path()).err().unwrap();
         assert!(e.contains("ほかの Kura"), "{e}");
@@ -617,7 +656,7 @@ mod tests {
     fn ds_storeだけのフォルダにもライブラリを作れる() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(".DS_Store"), b"").unwrap();
-        create(dir.path()).unwrap();
+        create(dir.path(), Kind::Image).unwrap();
     }
 
     #[test]
@@ -625,7 +664,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("a.jpg"), b"image").unwrap();
 
-        let err = create(dir.path()).err().unwrap();
+        let err = create(dir.path(), Kind::Image).err().unwrap();
 
         assert!(err.contains("空のフォルダ"), "{err}");
         assert_eq!(entries(dir.path()), ["a.jpg"]);
@@ -634,8 +673,8 @@ mod tests {
     #[test]
     fn 作成済みのライブラリには重ねて作らない() {
         let dir = tempfile::tempdir().unwrap();
-        create(dir.path()).unwrap();
-        assert!(create(dir.path()).is_err());
+        create(dir.path(), Kind::Image).unwrap();
+        assert!(create(dir.path(), Kind::Image).is_err());
     }
 
     #[test]
@@ -643,16 +682,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(".DS_Store"), b"").unwrap();
 
-        assert!(create_with(dir.path(), &["NOT SQL"]).is_err());
+        assert!(create_with(dir.path(), &["NOT SQL"], Kind::Image).is_err());
 
         assert_eq!(entries(dir.path()), [".DS_Store"]);
-        create(dir.path()).unwrap();
+        create(dir.path(), Kind::Image).unwrap();
     }
 
     #[test]
     fn 作成したライブラリをもう一度開ける() {
         let dir = tempfile::tempdir().unwrap();
-        create(dir.path())
+        create(dir.path(), Kind::Image)
             .unwrap()
             .conn
             .execute_batch("CREATE TABLE t(name); INSERT INTO t VALUES ('ポーズ')")
@@ -693,7 +732,7 @@ mod tests {
     #[test]
     fn 元urlは掲載ページurlだけでも保存できどちらもない行は保存できない() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = create(dir.path()).unwrap();
+        let lib = create(dir.path(), Kind::Image).unwrap();
         let image = crate::category::tests::put(&lib, None, "a.png", "a");
         let insert = |image_url: Option<&str>, page_url: Option<&str>| {
             lib.conn.execute(
@@ -708,7 +747,7 @@ mod tests {
     #[test]
     fn フェーズ1のdbを移行しても画像とカテゴリとタグと元urlを残す() {
         let dir = tempfile::tempdir().unwrap();
-        let mut lib = create_with(dir.path(), &MIGRATIONS[..7]).unwrap();
+        let mut lib = create_with(dir.path(), &MIGRATIONS[..7], Kind::Image).unwrap();
         let category = crate::category::create(&mut lib, None, "服飾").unwrap();
         crate::category::set_collapsed(&lib, &[category], true).unwrap();
         let image = crate::category::tests::put(&lib, Some(category), "参考.png", "画像の内容");
@@ -802,9 +841,34 @@ mod tests {
         assert_eq!(b, 0);
     }
 
+    #[test]
+    fn clipのライブラリを作って開き直しても種類が残る() {
+        let dir = tempfile::tempdir().unwrap();
+        drop(create(dir.path(), Kind::Clip).unwrap());
+
+        assert_eq!(open(dir.path()).unwrap().kind().unwrap(), Kind::Clip);
+    }
+
+    #[test]
+    fn 画像のライブラリを作ると種類は画像になる() {
+        let dir = tempfile::tempdir().unwrap();
+
+        assert_eq!(
+            create(dir.path(), Kind::Image).unwrap().kind().unwrap(),
+            Kind::Image
+        );
+    }
+
+    #[test]
+    fn 種類を持たない古い版のライブラリは画像のライブラリとして開く() {
+        let (d, _) = previous_version();
+
+        assert_eq!(open(d.path()).unwrap().kind().unwrap(), Kind::Image);
+    }
+
     fn previous_version() -> (tempfile::TempDir, PathBuf) {
         let d = out_dir();
-        drop(create_with(d.path(), &MIGRATIONS[..MIGRATIONS.len() - 1]).unwrap());
+        drop(create_with(d.path(), &MIGRATIONS[..MIGRATIONS.len() - 1], Kind::Image).unwrap());
         let backups = d.path().join(BACKUP_DIR);
         (d, backups)
     }
@@ -842,7 +906,7 @@ mod tests {
     fn 新しく作ったライブラリには写しを作らない() {
         let d = out_dir();
 
-        drop(create(d.path()).unwrap());
+        drop(create(d.path(), Kind::Image).unwrap());
 
         assert!(!d.path().join(BACKUP_DIR).exists());
     }

@@ -393,7 +393,7 @@ mod tests {
 
     fn open() -> (TempDir, Library) {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         (dir, lib)
     }
 

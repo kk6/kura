@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn ゴミ箱の画像を除いた画像とカテゴリとタグを返す() {
         let dir = tempfile::tempdir().unwrap();
-        let mut lib = library::create(dir.path()).unwrap();
+        let mut lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let pose = category::create(&mut lib, None, "ポーズ").unwrap();
         let sit = category::create(&mut lib, Some(pose), "座り").unwrap();
         let a = insert_image(&lib, "a.jpg", Some(sit), false);
@@ -336,7 +336,7 @@ mod tests {
     #[test]
     fn 詳細は実ファイルのパスとファイルサイズと元urlを返す() {
         let dir = tempfile::tempdir().unwrap();
-        let mut lib = library::create(dir.path()).unwrap();
+        let mut lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let pose = category::create(&mut lib, None, "ポーズ").unwrap();
         let sit = category::create(&mut lib, Some(pose), "座り").unwrap();
         let a = insert_image(&lib, "a.jpg", Some(sit), false);
@@ -367,7 +367,7 @@ mod tests {
     #[test]
     fn 詳細はサムネイルから主要な色を割合の多い順に返す() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let a = insert_image(&lib, "a.jpg", None, false);
         std::fs::create_dir_all(library::thumbs_dir(dir.path())).unwrap();
         image::RgbImage::from_fn(100, 40, |x, _| {
@@ -390,7 +390,7 @@ mod tests {
     #[test]
     fn サムネイルを読めなければ主要な色は空にして詳細は返す() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let a = insert_image(&lib, "a.jpg", None, false);
 
         assert_eq!(detail(&lib, a).unwrap().palette, Vec::new());
@@ -399,7 +399,7 @@ mod tests {
     #[test]
     fn 詳細の開くurlは掲載ページurlが開けない値なら画像urlにしどちらも開けなければ出さない() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let a = insert_image(&lib, "a.jpg", None, false);
         let b = insert_image(&lib, "b.jpg", None, false);
         lib.conn
@@ -417,7 +417,7 @@ mod tests {
     #[test]
     fn 未分類の画像の詳細は未分類のフォルダのパスで元urlはない() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let a = insert_image(&lib, "a.jpg", None, false);
 
         let d = detail(&lib, a).unwrap();
@@ -429,7 +429,7 @@ mod tests {
     #[test]
     fn ないかゴミ箱にある画像の詳細はエラーにする() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let trashed = insert_image(&lib, "b.jpg", None, true);
 
         for id in [trashed, 999] {
@@ -441,7 +441,7 @@ mod tests {
     #[test]
     fn メモと評価を保存する() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let a = insert_image(&lib, "a.jpg", None, false);
         let b = insert_image(&lib, "b.jpg", None, false);
 
@@ -458,7 +458,7 @@ mod tests {
     #[test]
     fn 評価が0から5の外ならエラーにして変えない() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let a = insert_image(&lib, "a.jpg", None, false);
 
         for rating in [-1, 6] {
@@ -471,7 +471,7 @@ mod tests {
     #[test]
     fn ないかゴミ箱にある画像のメモと評価はエラーにして変えない() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let trashed = insert_image(&lib, "b.jpg", None, true);
 
         for id in [trashed, 999] {
@@ -496,7 +496,7 @@ mod tests {
     #[test]
     fn 空のライブラリでは空の一覧を返す() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
 
         let g = load(&lib).unwrap();
 
@@ -506,7 +506,7 @@ mod tests {
     #[test]
     fn 隠す印を付け外しし一覧とゴミ箱に印を返す() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let a = insert_image(&lib, "a.jpg", None, false);
         let b = insert_image(&lib, "b.jpg", None, false);
         insert_image(&lib, "c.jpg", None, false);
@@ -530,7 +530,7 @@ mod tests {
     #[test]
     fn 見つからない画像を含むと隠す印をどれにも付けない() {
         let dir = tempfile::tempdir().unwrap();
-        let lib = library::create(dir.path()).unwrap();
+        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
         let a = insert_image(&lib, "a.jpg", None, false);
 
         let e = set_hidden(&lib, &[a, 999], true).unwrap_err();
