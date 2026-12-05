@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { useEffect, useState } from 'react'
 import Gallery from './Gallery'
-import type { LibraryKind, Settings } from './galleryTypes'
+import type { LibraryKind, RecentLibrary, Settings } from './galleryTypes'
 import LibrarySelect, { type OpenCommand } from './LibrarySelect'
 
 type Screen =
@@ -10,7 +10,7 @@ type Screen =
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'loading' })
-  const [recent, setRecent] = useState<string[]>([])
+  const [recent, setRecent] = useState<RecentLibrary[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
 
   async function saveSettings(next: Settings) {
@@ -31,12 +31,12 @@ export default function App() {
     } catch (e) {
       setScreen({ kind: 'select', error: String(e) })
     }
-    setRecent(await invoke<string[]>('list_recent_libraries'))
+    setRecent(await invoke<RecentLibrary[]>('list_recent_libraries'))
   }
 
   async function forgetLibrary(path: string) {
     try {
-      setRecent(await invoke<string[]>('forget_recent_library', { path }))
+      setRecent(await invoke<RecentLibrary[]>('forget_recent_library', { path }))
     } catch (e) {
       setScreen({ kind: 'select', error: String(e) })
     }
@@ -49,9 +49,9 @@ export default function App() {
 
   useEffect(() => {
     invoke<Settings>('load_settings').then(setSettings)
-    invoke<string[]>('list_recent_libraries').then((list) => {
+    invoke<RecentLibrary[]>('list_recent_libraries').then((list) => {
       setRecent(list)
-      if (list[0]) openLibrary('open_library', list[0])
+      if (list[0]) openLibrary('open_library', list[0].path)
       else setScreen({ kind: 'select' })
     })
   }, [])

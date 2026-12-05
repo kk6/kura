@@ -132,9 +132,10 @@ fn activate(
 ) -> Result<PathBuf, String> {
     let lib = result.inspect_err(|e| log::warn!("{e}"))?;
     let root = lib.root.clone();
-    let images = lib.kind()? == library::Kind::Image;
+    let kind = lib.kind()?;
+    let images = kind == library::Kind::Image;
     allow_assets(app, &root).map_err(|e| e.to_string())?;
-    if let Err(e) = recent::push(&recent_file(app)?, &root) {
+    if let Err(e) = recent::push(&recent_file(app)?, &root, kind) {
         log::error!("最近使ったライブラリを保存できません：{e}");
     }
     *current.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(lib);
@@ -144,6 +145,7 @@ fn activate(
         app,
         s.board_enabled && images,
         s.similarity_enabled && images,
+        images,
         s.hide_mode,
     )
     .and_then(|m| app.set_menu(m))
@@ -157,7 +159,7 @@ fn activate(
 }
 
 #[tauri::command]
-fn list_recent_libraries(app: AppHandle) -> Vec<PathBuf> {
+fn list_recent_libraries(app: AppHandle) -> Vec<recent::Recent> {
     recent_file(&app)
         .inspect_err(|e| log::error!("最近使ったライブラリを読めません：{e}"))
         .map(|file| recent::load(&file))
@@ -170,7 +172,7 @@ async fn missing_recent_libraries(app: AppHandle) -> Vec<PathBuf> {
 }
 
 #[tauri::command]
-fn forget_recent_library(app: AppHandle, path: PathBuf) -> Result<Vec<PathBuf>, String> {
+fn forget_recent_library(app: AppHandle, path: PathBuf) -> Result<Vec<recent::Recent>, String> {
     recent::remove(&recent_file(&app)?, &path)
         .map_err(|e| format!("最近使ったライブラリの一覧を保存できません（{e}）"))
 }
@@ -207,6 +209,7 @@ async fn save_settings(app: AppHandle, settings: settings::Settings) -> Result<(
             &app,
             after.board_enabled && images,
             after.similarity_enabled && images,
+            images,
             after.hide_mode,
         )
         .and_then(|m| app.set_menu(m))
@@ -1140,7 +1143,13 @@ fn main() {
             let s = settings_file(app)
                 .map(|file| settings::load(&file))
                 .unwrap_or_default();
-            menu::build(app, s.board_enabled, s.similarity_enabled, s.hide_mode)
+            menu::build(
+                app,
+                s.board_enabled,
+                s.similarity_enabled,
+                true,
+                s.hide_mode,
+            )
         })
         .on_menu_event(|app, event| {
             if event.id() == menu::QUIT {

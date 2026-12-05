@@ -76,6 +76,11 @@
   font-weight: var(--font-weight-bold);
 }
 
+.select__type {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-sub);
+}
+
 .select__path {
   font-size: var(--font-size-sm);
   color: var(--color-text-faint);

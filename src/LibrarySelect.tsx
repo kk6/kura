@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { ask, open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState } from 'react'
-import type { LibraryKind } from './galleryTypes'
+import type { LibraryKind, RecentLibrary } from './galleryTypes'
 import Status from './Status'
 import './LibrarySelect.css'
 
@@ -11,9 +11,10 @@ const KINDS: [LibraryKind, string][] = [
   ['image', '画像のライブラリ'],
   ['clip', '.clip のライブラリ'],
 ]
+const KIND_LABELS = Object.fromEntries(KINDS) as Record<LibraryKind, string>
 
 type Props = {
-  recent: string[]
+  recent: RecentLibrary[]
   error?: string
   onOpen: (command: OpenCommand, path: string, kind?: LibraryKind) => void
   onForget: (path: string) => void
@@ -100,10 +101,11 @@ export default function LibrarySelect({ recent, error, onOpen, onForget }: Props
         <h2 className="select__heading">最近使ったライブラリ</h2>
         {recent.length ? (
           <ul className="select__recent">
-            {recent.map((path) => (
+            {recent.map(({ path, kind }) => (
               <li key={path} className="select__row">
                 <button type="button" className="select__item" onClick={() => onOpen('open_library', path)}>
                   <span className="select__name">{folderName(path)}</span>
+                  {kind && <span className="select__type">{KIND_LABELS[kind]}</span>}
                   <span className="select__path">{path}</span>
                   {missing.includes(path) && <span className="select__missing">見つかりません</span>}
                 </button>
