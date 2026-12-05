@@ -5,6 +5,7 @@ import SearchBox from './SearchBox'
 import './GalleryHeader.css'
 
 export const SEARCH_BY_IMAGE = 'search-by-image'
+const KIND_SUFFIX: Record<LibraryKind, string> = { image: '', clip: '（.clip）', video: '（動画）' }
 
 type Props = {
   root: string
@@ -46,7 +47,7 @@ export default function GalleryHeader(props: Props) {
               {libraries.map((r) => (
                 <option key={r.path} value={r.path}>
                   {baseName(r.path)}
-                  {r.kind === 'clip' && '（.clip）'}
+                  {KIND_SUFFIX[r.kind ?? 'image']}
                 </option>
               ))}
             </optgroup>

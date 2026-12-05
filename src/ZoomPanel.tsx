@@ -9,13 +9,14 @@ type Props = {
   zoom: Zoom
   image: Image
   src: string
+  video?: boolean
   onPrev?: () => void
   onNext?: () => void
   onContextMenu: (e: React.MouseEvent) => void
   people: number[][]
 }
 
-export default function ZoomPanel({ zoom, image, src, onPrev, onNext, onContextMenu, people }: Props) {
+export default function ZoomPanel({ zoom, image, src, video, onPrev, onNext, onContextMenu, people }: Props) {
   const { view, frame } = zoom
   const placed = frame && {
     // 枠の中央から view の分ずらし、倍率の大きさで描く。transform の拡大ではぼけるので幅で描く
@@ -25,12 +26,18 @@ export default function ZoomPanel({ zoom, image, src, onPrev, onNext, onContextM
     width: image.width * scaleOf(view, image, frame),
     transform: `translate(calc(-50% + ${view.x}px), calc(-50% + ${view.y}px))`,
   }
+  const style = {
+    aspectRatio: `${image.width} / ${image.height}`,
+    background: image.color,
+    ...(placed || { width: `min(100cqw, calc(100cqh * ${image.width / image.height}))` }),
+  }
   return (
     <section
       {...zoom.section}
       onContextMenu={onContextMenu}
       className={
         'gallery__zoom' +
+        (video ? ' gallery__zoom--video' : '') +
         (frame &&
         (image.width * scaleOf(view, image, frame) > frame.width ||
           image.height * scaleOf(view, image, frame) > frame.height)
@@ -39,17 +46,11 @@ export default function ZoomPanel({ zoom, image, src, onPrev, onNext, onContextM
       }
       aria-label="拡大表示"
     >
-      <img
-        className="zoom__image"
-        src={src}
-        alt={image.file_name}
-        draggable={false}
-        style={{
-          aspectRatio: `${image.width} / ${image.height}`,
-          background: image.color,
-          ...(placed || { width: `min(100cqw, calc(100cqh * ${image.width / image.height}))` }),
-        }}
-      />
+      {video ? (
+        <video key={src} className="zoom__image" src={src} controls aria-label={image.file_name} style={style} />
+      ) : (
+        <img className="zoom__image" src={src} alt={image.file_name} draggable={false} style={style} />
+      )}
       {placed && people.length > 0 && <Skeleton people={people} image={image} style={placed} />}
       {onPrev && (
         <button type="button" className="zoom__nav zoom__nav--prev" aria-label="前の画像" onClick={onPrev}>

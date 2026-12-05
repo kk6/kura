@@ -173,6 +173,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         kind TEXT NOT NULL CHECK(kind IN ('image', 'clip'))
     );
     INSERT INTO library(id, kind) VALUES (1, 'image')",
+    "CREATE TABLE library_new(
+        id INTEGER PRIMARY KEY CHECK(id = 1),
+        kind TEXT NOT NULL CHECK(kind IN ('image', 'clip', 'video'))
+    );
+    INSERT INTO library_new(id, kind) SELECT id, kind FROM library;
+    DROP TABLE library;
+    ALTER TABLE library_new RENAME TO library",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -180,6 +187,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
 pub enum Kind {
     Image,
     Clip,
+    Video,
 }
 
 impl Kind {
@@ -187,6 +195,7 @@ impl Kind {
         match self {
             Kind::Image => "image",
             Kind::Clip => "clip",
+            Kind::Video => "video",
         }
     }
 }
@@ -219,6 +228,7 @@ impl Library {
         match kind.as_str() {
             "clip" => Ok(Kind::Clip),
             "image" => Ok(Kind::Image),
+            "video" => Ok(Kind::Video),
             other => Err(format!("ライブラリの種類が分かりません（{other}）")),
         }
     }
@@ -260,7 +270,7 @@ fn create_with(root: &Path, migrations: &[&str], kind: Kind) -> Result<Library, 
         .map_err(|e| format!("フォルダを読めません（{}、{e}）", root.display()))?;
     let kura = root.join(KURA_DIR);
     let uncategorized = root.join(UNCATEGORIZED_DIR);
-    if kind == Kind::Image {
+    if kind != Kind::Clip {
         for entry in entries {
             if entry.map_err(err)?.file_name() != ".DS_Store" {
                 return Err("空のフォルダを選んでください".into());
@@ -891,6 +901,21 @@ mod tests {
     }
 
     #[test]
+    fn 動画のライブラリは空のフォルダにだけ作り開き直しても種類が残る() {
+        let full = tempfile::tempdir().unwrap();
+        fs::write(full.path().join("a.mp4"), b"mp4").unwrap();
+        assert_eq!(
+            create(full.path(), Kind::Video).err().unwrap(),
+            "空のフォルダを選んでください"
+        );
+
+        let dir = tempfile::tempdir().unwrap();
+        drop(create(dir.path(), Kind::Video).unwrap());
+
+        assert_eq!(open(dir.path()).unwrap().kind().unwrap(), Kind::Video);
+    }
+
+    #[test]
     fn 画像のライブラリを作ると種類は画像になる() {
         let dir = tempfile::tempdir().unwrap();
 
@@ -902,9 +927,22 @@ mod tests {
 
     #[test]
     fn 種類を持たない古い版のライブラリは画像のライブラリとして開く() {
-        let (d, _) = previous_version();
+        let d = out_dir();
+        let before_kind = MIGRATIONS
+            .iter()
+            .position(|sql| sql.starts_with("CREATE TABLE library("))
+            .unwrap();
+        drop(create_with(d.path(), &MIGRATIONS[..before_kind], Kind::Image).unwrap());
 
         assert_eq!(open(d.path()).unwrap().kind().unwrap(), Kind::Image);
+    }
+
+    #[test]
+    fn 動画を足す前の版のclipのライブラリは移行しても種類が残る() {
+        let d = out_dir();
+        drop(create_with(d.path(), &MIGRATIONS[..MIGRATIONS.len() - 1], Kind::Clip).unwrap());
+
+        assert_eq!(open(d.path()).unwrap().kind().unwrap(), Kind::Clip);
     }
 
     fn previous_version() -> (tempfile::TempDir, PathBuf) {

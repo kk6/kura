@@ -58,7 +58,8 @@
   background: var(--color-raise);
 }
 
-.detail__preview img {
+.detail__preview img,
+.detail__preview video {
   display: block;
   max-width: 100%;
   max-height: var(--size-detail);

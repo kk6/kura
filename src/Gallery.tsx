@@ -76,6 +76,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   const hiding = settings.hide_mode
   const data = useMemo(() => ({ ...lib.data, images: hideMarked(lib.data.images, hiding) }), [lib.data, hiding])
   const imageLibrary = lib.data.kind === 'image'
+  const videoLibrary = lib.data.kind === 'video'
   const boardOn = settings.board_enabled && imageLibrary
   const similarityOn = settings.similarity_enabled && imageLibrary
   const trash = useMemo(() => hideMarked(lib.trash, hiding), [lib.trash, hiding])
@@ -1068,7 +1069,9 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
                 ? '条件に合う画像がありません'
                 : imageLibrary
                   ? '画像がありません。「画像を取り込む」を押すか、画像をここにドロップしてください'
-                  : '.clip がありません。「ファイルを取り込む」を押すか、.clip をここにドロップしてください'
+                  : videoLibrary
+                    ? '動画がありません。「ファイルを取り込む」を押すか、動画をここにドロップしてください'
+                    : '.clip がありません。「ファイルを取り込む」を押すか、.clip をここにドロップしてください'
           }
           thumbWidth={thumbWidth}
           sections={sections}
@@ -1092,7 +1095,10 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
           <ZoomPanel
             zoom={zoomView}
             image={zoomed}
-            src={convertFileSrc((imageLibrary && shown?.detail?.path) || `${root}/.kura/thumbs/${zoomed.hash}.jpg`)}
+            src={convertFileSrc(
+              ((imageLibrary || videoLibrary) && shown?.detail?.path) || `${root}/.kura/thumbs/${zoomed.hash}.jpg`,
+            )}
+            video={videoLibrary && !!shown?.detail?.path}
             onPrev={at > 0 ? () => step(-1) : undefined}
             onNext={at < order.length - 1 ? () => step(1) : undefined}
             onContextMenu={(e) => openContextMenu(zoomed.id, e)}
@@ -1146,6 +1152,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
               onMark={mark}
               onReveal={reveal}
               onOpenInApp={lib.data.kind === 'clip' ? openInApp : undefined}
+              video={videoLibrary}
               onOpen={() => setZoom(true)}
               onAddToBoard={boardOn ? addToBoard : undefined}
               onFindSimilar={similarityOn ? findSimilar : undefined}

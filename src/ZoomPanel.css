@@ -65,6 +65,18 @@
   visibility: visible;
 }
 
+/* 動画では、端の全体を覆うと再生のつまみを押せないので、矢印の大きさだけにして常に見せる */
+.gallery__zoom--video .zoom__nav {
+  top: 50%;
+  bottom: auto;
+  width: auto;
+  transform: translateY(-50%);
+}
+
+.gallery__zoom--video .zoom__arrow {
+  visibility: visible;
+}
+
 .zoom__pose {
   pointer-events: none;
   fill: none;

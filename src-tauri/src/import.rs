@@ -15,9 +15,10 @@ use crate::clip;
 use crate::fileops::{self, OnConflict, Request};
 use crate::library::{self, err, Access, Kind, Library};
 use crate::source::{self, Note};
+use crate::video;
 
 const THUMB_WIDTH: u32 = 320;
-const HEAD_LEN: u64 = 32;
+const HEAD_LEN: u64 = 64;
 
 pub(crate) fn millis(t: SystemTime) -> Result<i64, String> {
     Ok(t.duration_since(UNIX_EPOCH).map_err(err)?.as_millis() as i64)
@@ -67,6 +68,7 @@ pub enum Outcome {
 pub(crate) enum Format {
     Image(ImageFormat),
     Clip,
+    Video,
 }
 
 pub(crate) fn supported(kind: Kind, bytes: &[u8]) -> Option<Format> {
@@ -78,6 +80,7 @@ pub(crate) fn supported(kind: Kind, bytes: &[u8]) -> Option<Format> {
             _ => None,
         },
         Kind::Clip => clip::is_clip(bytes).then_some(Format::Clip),
+        Kind::Video => video::is_video(bytes).then_some(Format::Video),
     }
 }
 
@@ -101,6 +104,7 @@ fn hex(digest: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+#[cfg(test)]
 pub(crate) fn sha256(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
@@ -128,14 +132,14 @@ pub(crate) struct Rendered {
 
 pub(crate) fn render(
     root: &Path,
-    bytes: &[u8],
+    src: &Path,
     format: Format,
     hash: &str,
-    src: &Path,
 ) -> Result<Rendered, String> {
     let unreadable = |e: image::ImageError| format!("画像を読めません（{}、{e}）", src.display());
     let (img, width, height) = match format {
         Format::Image(format) => {
+            let bytes = read(src)?;
             let mut decoder = ImageReader::with_format(Cursor::new(bytes), format)
                 .into_decoder()
                 .map_err(unreadable)?;
@@ -147,10 +151,14 @@ pub(crate) fn render(
             (img, width, height)
         }
         Format::Clip => {
-            let clip = clip::read(bytes).map_err(|e| format!("{e}（{}）", src.display()))?;
+            let clip = clip::read(&read(src)?).map_err(|e| format!("{e}（{}）", src.display()))?;
             let img = image::load_from_memory_with_format(&clip.preview, ImageFormat::Png)
                 .map_err(unreadable)?;
             (img, clip.width, clip.height)
+        }
+        Format::Video => {
+            let f = video::frame(src, THUMB_WIDTH)?;
+            (DynamicImage::ImageRgba8(f.image), f.width, f.height)
         }
     };
     let thumb = flatten(&match img.width() > THUMB_WIDTH {
@@ -227,7 +235,7 @@ pub fn import(
         };
     }
 
-    let rendered = render(&lib.root, &read(src)?, format, &hash, src)?;
+    let rendered = render(&lib.root, src, format, &hash)?;
     let read = source::read(src);
     let meta = fs::metadata(src).map_err(err)?;
     let imported_at = millis(meta.modified().map_err(err)?)?;
@@ -523,6 +531,74 @@ mod tests {
             Outcome::Unsupported
         );
         assert_eq!(count(&image_env.lib) + count(&clip_env.lib), 0);
+    }
+
+    fn copy_video(env: &Env, name: &str) -> PathBuf {
+        let path = env.outside.path().join(name);
+        fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src/testdata/video")
+                .join(name),
+            &path,
+        )
+        .unwrap();
+        set_mtime(&path);
+        path
+    }
+
+    #[test]
+    fn 動画のライブラリは動画を向きを当てた大きさと一秒目のコマのサムネイルで取り込む() {
+        let mut env = setup_kind(library::Kind::Video);
+        let mov = copy_video(&env, "縦.mov");
+        let mp4 = copy_video(&env, "黒で始まる.mp4");
+
+        let id = added(import(&mut env.lib, &mov, None).unwrap());
+        let r = row(&env.lib, id);
+        assert_eq!(
+            (r.file_name.as_str(), r.width, r.height),
+            ("縦.mov", 48, 64)
+        );
+        let id = added(import(&mut env.lib, &mp4, None).unwrap());
+        let r = row(&env.lib, id);
+        assert_eq!((r.width, r.height), (64, 48));
+        let thumb = image::open(library::thumb_path(&env.lib.root, &r.hash)).unwrap();
+        assert_eq!((thumb.width(), thumb.height()), (64, 48));
+        let [red, green, blue] = thumb.to_rgb8().get_pixel(32, 24).0;
+        assert!(red > 200 && green < 60 && blue < 60, "{red} {green} {blue}");
+        assert_eq!(
+            files(&env.lib.root.join("_未分類")),
+            ["縦.mov", "黒で始まる.mp4"]
+        );
+    }
+
+    #[test]
+    fn 動画のライブラリは画像を取り込まず画像のライブラリは動画を取り込まない() {
+        let mut video_env = setup_kind(library::Kind::Video);
+        let png = make(&video_env, "a.png", 4, 4, [0, 0, 0, 255], ImageFormat::Png);
+        assert_eq!(
+            import(&mut video_env.lib, &png, None).unwrap(),
+            Outcome::Unsupported
+        );
+
+        let mut image_env = setup();
+        let mp4 = copy_video(&image_env, "短い.mp4");
+        assert_eq!(
+            import(&mut image_env.lib, &mp4, None).unwrap(),
+            Outcome::Unsupported
+        );
+        assert_eq!(count(&video_env.lib) + count(&image_env.lib), 0);
+    }
+
+    #[test]
+    fn コマを取り出せない動画はエラーにして何も残さない() {
+        let mut env = setup_kind(library::Kind::Video);
+        let src = copy_video(&env, "vp9.mp4");
+
+        let e = import(&mut env.lib, &src, None).err().unwrap();
+
+        assert!(e.starts_with("動画を読めません"), "{e}");
+        assert_eq!(count(&env.lib), 0);
+        assert_eq!(files(&env.lib.root.join("_未分類")), Vec::<String>::new());
     }
 
     #[test]

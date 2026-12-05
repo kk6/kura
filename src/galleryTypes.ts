@@ -17,7 +17,7 @@ export type Category = { id: number; name: string; parent_id: number | null; col
 
 export type Tag = { id: number; name: string; reading?: string }
 
-export type LibraryKind = 'image' | 'clip'
+export type LibraryKind = 'image' | 'clip' | 'video'
 
 export type RecentLibrary = { path: string; kind: LibraryKind | null }
 
