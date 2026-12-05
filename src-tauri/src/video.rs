@@ -199,8 +199,22 @@ mod tests {
         assert!(b > 200 && r < 60, "{r} {b}");
     }
 
+    #[link(name = "VideoToolbox", kind = "framework")]
+    unsafe extern "C" {
+        fn VTIsHardwareDecodeSupported(codec_type: u32) -> u8;
+    }
+
+    // AVFoundation は AV1 をハードウェアでしかデコードしない。M3 より前のチップ（CI の macOS の
+    // 仮想マシンを含む）では AV1 をまったく読めないので、その環境では確かめない
+    fn av1_decodable() -> bool {
+        unsafe { VTIsHardwareDecodeSupported(u32::from_be_bytes(*b"av01")) != 0 }
+    }
+
     #[test]
     fn ちょうどの時刻で取り出せない動画は近いキーフレームで取り出す() {
+        if !av1_decodable() {
+            return;
+        }
         let f = frame(&sample("av1.mp4"), 320).unwrap();
         assert_eq!((f.width, f.height), (128, 96));
     }
