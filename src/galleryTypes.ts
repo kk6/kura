@@ -17,7 +17,9 @@ export type Category = { id: number; name: string; parent_id: number | null; col
 
 export type Tag = { id: number; name: string; reading?: string }
 
-export type Gallery = { images: Image[]; categories: Category[]; tags: Tag[] }
+export type LibraryKind = 'image' | 'clip'
+
+export type Gallery = { kind: LibraryKind; images: Image[]; categories: Category[]; tags: Tag[] }
 
 export type Detail = {
   path: string

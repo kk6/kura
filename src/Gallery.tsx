@@ -75,6 +75,9 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   const { loadError, reload, reloadTrash, reloadMissing } = lib
   const hiding = settings.hide_mode
   const data = useMemo(() => ({ ...lib.data, images: hideMarked(lib.data.images, hiding) }), [lib.data, hiding])
+  const imageLibrary = lib.data.kind === 'image'
+  const boardOn = settings.board_enabled && imageLibrary
+  const similarityOn = settings.similarity_enabled && imageLibrary
   const trash = useMemo(() => hideMarked(lib.trash, hiding), [lib.trash, hiding])
   const missing = useMemo(() => hideMarked(lib.missing, hiding), [lib.missing, hiding])
   const hiddenCount =
@@ -240,7 +243,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   const [pose, setPose] = useState<{ id: number; people: number[][] } | null>(null)
   const zoomedId = zoomed?.id ?? null
   useEffect(() => {
-    if (zoomedId === null || !settings.similarity_enabled) return
+    if (zoomedId === null || !similarityOn) return
     let current = true
     invoke<PoseOf>('image_pose', { id: zoomedId }).then(
       (p) => current && setPose({ id: zoomedId, people: p.people }),
@@ -249,8 +252,8 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     return () => {
       current = false
     }
-  }, [zoomedId, settings.similarity_enabled, features.done])
-  const people = settings.similarity_enabled && pose && pose.id === zoomedId ? pose.people : []
+  }, [zoomedId, similarityOn, features.done])
+  const people = similarityOn && pose && pose.id === zoomedId ? pose.people : []
   const step = (by: number) => {
     const id = order[at + by]
     if (id !== undefined) moveTo(id)
@@ -400,19 +403,19 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   }
 
   function openBoard() {
-    if (!settings.board_enabled) return
+    if (!boardOn) return
     invoke('show_board_window').catch((e) => setResult({ kind: 'error', message: String(e) }))
   }
 
   const [adding, setAdding] = useState<number[] | null>(null)
-  const canAdd = settings.board_enabled && !aside && !settingsOpen && ids.length > 0
+  const canAdd = boardOn && !aside && !settingsOpen && ids.length > 0
   function addToBoard() {
     // メニューのショートカットはダイアログの間も届く。ほかのショートカットと同じく、ダイアログの間は効かせない
     if (!canAdd || document.querySelector('dialog[open]')) return
     setMenuAt(null)
     setAdding(ids)
   }
-  const canFindSimilar = settings.similarity_enabled && only !== null && !!shown?.detail?.similar
+  const canFindSimilar = similarityOn && only !== null && !!shown?.detail?.similar
   const canTrash = !aside && !settingsOpen && ids.length > 0
   const canGoogle = only !== null && !settingsOpen
   const dialogOpen = useDialogOpen()
@@ -455,7 +458,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     if (!selection.ids.has(id)) setSelection({ ids: new Set([id]), anchor: id })
     const at = { x: e.clientX, y: e.clientY }
     let last = null
-    if (settings.board_enabled && !aside) {
+    if (boardOn && !aside) {
       try {
         const list = await invoke<Boards>('list_boards')
         const board = list.boards.find((b) => b.id === list.last_added_board_id)
@@ -540,7 +543,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   }
   const [searchingFile, setSearchingFile] = useState(false)
   async function searchByImage(paths: string[]) {
-    if (searchingFile || !settings.similarity_enabled) return
+    if (searchingFile || !similarityOn) return
     if (paths.length !== 1) {
       setResult({
         kind: 'error',
@@ -593,7 +596,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     findSimilar()
   }
   async function findGroups() {
-    if (!settings.similarity_enabled || originSearch || document.querySelector('dialog[open]')) return
+    if (!similarityOn || originSearch || document.querySelector('dialog[open]')) return
     setSettingsKind(null)
     setOriginSearch({ done: 0, total: 0 })
     let found: number[][] | null
@@ -617,8 +620,8 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     setGroups(null)
   }
   const saveWeights = () => changeSettings({ similarity_weights: { ...settings.similarity_weights, ...weights } })
-  if (similar && !settings.similarity_enabled) setSimilar(null)
-  if (groups && !settings.similarity_enabled) setGroups(null)
+  if (similar && !similarityOn) setSimilar(null)
+  if (groups && !similarityOn) setGroups(null)
   if (hiding && similar && similar.base !== null && lib.data.images.some((i) => i.id === similar.base && i.hidden))
     setSimilar(null)
 
@@ -822,9 +825,9 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   const askedName = selected.length === 1 ? `「${selected[0].file_name}」` : `選んだ画像 ${ids.length}枚`
   const menu = imageMenu(aside ?? 'gallery', {
     count: ids.length,
-    board: settings.board_enabled,
+    board: boardOn,
     lastBoard: !!lastBoard,
-    similarity: settings.similarity_enabled,
+    similarity: similarityOn,
     merge: canMerge,
     unmarked: selected.some((i) => !i.hidden),
     marked: selected.some((i) => i.hidden),
@@ -944,12 +947,8 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
         onFilter={changeFilter}
         busy={scanning ? 'scan' : progress ? 'import' : null}
         onPick={pick}
-        searchByImage={
-          settings.similarity_enabled
-            ? { onPick: pickSearchImage, drag: fileDrag, searching: searchingFile }
-            : undefined
-        }
-        onOpenBoard={settings.board_enabled ? openBoard : undefined}
+        searchByImage={similarityOn ? { onPick: pickSearchImage, drag: fileDrag, searching: searchingFile } : undefined}
+        onOpenBoard={boardOn ? openBoard : undefined}
         settingsOpen={settingsOpen}
         onSettings={() => setSettingsKind((k) => (k ? null : 'general'))}
         onLeave={leave}
@@ -1087,7 +1086,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
           <ZoomPanel
             zoom={zoomView}
             image={zoomed}
-            src={convertFileSrc(shown?.detail?.path ?? `${root}/.kura/thumbs/${zoomed.hash}.jpg`)}
+            src={convertFileSrc((imageLibrary && shown?.detail?.path) || `${root}/.kura/thumbs/${zoomed.hash}.jpg`)}
             onPrev={at > 0 ? () => step(-1) : undefined}
             onNext={at < order.length - 1 ? () => step(1) : undefined}
             onContextMenu={(e) => openContextMenu(zoomed.id, e)}
@@ -1141,8 +1140,8 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
               onMark={mark}
               onReveal={reveal}
               onOpen={() => setZoom(true)}
-              onAddToBoard={settings.board_enabled ? addToBoard : undefined}
-              onFindSimilar={settings.similarity_enabled ? findSimilar : undefined}
+              onAddToBoard={boardOn ? addToBoard : undefined}
+              onFindSimilar={similarityOn ? findSimilar : undefined}
               onMerge={canMerge ? () => setMerging(selected) : undefined}
               onClose={() => toggleDetail(false)}
             />

@@ -4,7 +4,7 @@ import { addCategory, editCategories, editImages, moveImages, named, removeCateg
 import type { Assigned, Deleted, Gallery, Image, MergedCategory, Tag } from './galleryTypes'
 import type { Failed, Result } from './StatusbarResult'
 
-const EMPTY: Gallery = { images: [], categories: [], tags: [] }
+const EMPTY: Gallery = { kind: 'image', images: [], categories: [], tags: [] }
 
 export function useLibrary(report: (result: Result) => void) {
   const [data, setData] = useState(EMPTY)

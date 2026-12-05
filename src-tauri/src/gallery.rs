@@ -42,6 +42,7 @@ pub struct Tag {
 
 #[derive(Debug, Serialize)]
 pub struct Gallery {
+    pub kind: library::Kind,
     pub images: Vec<Image>,
     pub categories: Vec<Category>,
     pub tags: Vec<Tag>,
@@ -81,6 +82,7 @@ pub fn load(lib: &Library) -> Result<Gallery, String> {
         .collect::<Result<_, _>>()
         .map_err(err)?;
     Ok(Gallery {
+        kind: lib.kind()?,
         images,
         categories,
         tags,

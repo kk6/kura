@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::category::{self, Failed, SUBTREE};
 use crate::fileops::{self, nfc};
 use crate::import::{self, millis, Reason, Skipped};
-use crate::library::{self, err, Access, Library, UNCATEGORIZED_DIR, UNSUPPORTED_DIR};
+use crate::library::{self, err, Access, Kind, Library, UNCATEGORIZED_DIR, UNSUPPORTED_DIR};
 use crate::source::{self, Note};
 use crate::trash::{self, Done};
 
@@ -139,7 +139,7 @@ struct Plan {
 }
 
 pub fn scan(lib: &impl Access, mut progress: impl FnMut(usize, usize)) -> Result<Report, String> {
-    let root = lib.with(|l| Ok(l.root.clone()))?;
+    let (root, kind) = lib.with(|l| Ok((l.root.clone(), l.kind()?)))?;
     let mut walk = Walk::default();
     walk.visit(&root, Path::new(""), true);
     if walk.unreadable.iter().any(|u| u.as_os_str().is_empty()) {
@@ -156,7 +156,7 @@ pub fn scan(lib: &impl Access, mut progress: impl FnMut(usize, usize)) -> Result
     progress(0, total);
     for (i, (f, w)) in work.into_iter().enumerate() {
         let path = f.path.clone();
-        if let Err(message) = apply(lib, &root, f, w, &mut gone, &mut walk, &mut report) {
+        if let Err(message) = apply(lib, &root, kind, f, w, &mut gone, &mut walk, &mut report) {
             walk.fail(path, message);
         }
         progress(i + 1, total);
@@ -322,9 +322,11 @@ fn plan(lib: &mut Library, walk: &mut Walk, report: &mut Report) -> Result<Plan,
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn apply(
     lib: &impl Access,
     root: &Path,
+    kind: Kind,
     f: Found,
     w: Work,
     gone: &mut HashMap<String, i64>,
@@ -356,7 +358,7 @@ fn apply(
                 skip(walk, Reason::Duplicate { existing });
                 return Ok(());
             }
-            let Some(format) = import::supported(&bytes) else {
+            let Some(format) = import::supported(kind, &bytes) else {
                 gone.insert(old, id);
                 skip(walk, Reason::Unsupported);
                 return Ok(());
@@ -377,7 +379,7 @@ fn apply(
             report.updated += 1;
         }
         Work::New { category } => {
-            let Some(format) = import::supported(&bytes) else {
+            let Some(format) = import::supported(kind, &bytes) else {
                 skip(walk, Reason::Unsupported);
                 return Ok(());
             };
@@ -864,6 +866,52 @@ pub(crate) mod tests {
         assert!(!thumb(&lib, &old).exists());
         assert_eq!(tags(&lib, a), 1);
         assert_eq!(scan(&mut lib).unwrap(), Report::default());
+    }
+
+    fn put_clip(lib: &Library, rel: &str, canvas: (f64, f64), color: [u8; 3]) {
+        let preview = crate::clip::tests::png(8, 8, color);
+        fs::write(
+            lib.root.join(rel),
+            crate::clip::tests::file(canvas, &preview),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn clipのライブラリでは中身の変わったclipを同じ資料として更新しタグを残し画像は登録しない() {
+        let d = tempfile::tempdir().unwrap();
+        let mut lib = crate::library::create(d.path(), crate::library::Kind::Clip).unwrap();
+        put_clip(&lib, "_未分類/a.clip", (100.0, 200.0), [255, 0, 0]);
+        png(&lib, "_未分類/b.png", 10);
+
+        let r = scan(&mut lib).unwrap();
+
+        assert_eq!(r.added, 1);
+        assert!(matches!(
+            r.skipped.as_slice(),
+            [Skipped { reason: Reason::Unsupported, path }] if path.ends_with("b.png")
+        ));
+        let a = id_of(&lib, "a.clip");
+        tag(&lib, a);
+        let old = hash(&lib, a);
+        put_clip(&lib, "_未分類/a.clip", (300.0, 400.0), [0, 0, 255]);
+
+        let r = scan(&mut lib).unwrap();
+
+        assert_eq!((r.updated, r.added, r.missing), (1, 0, 0));
+        let new = hash(&lib, a);
+        let (w, h, color): (i64, i64, String) = lib
+            .conn
+            .query_row(
+                "SELECT width, height, color FROM images WHERE id = ?1",
+                [a],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!((w, h, color.as_str()), (300, 400, "#0000ff"));
+        assert!(thumb(&lib, &new).is_file());
+        assert!(!thumb(&lib, &old).exists());
+        assert_eq!(tags(&lib, a), 1);
     }
 
     #[test]

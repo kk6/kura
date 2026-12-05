@@ -56,6 +56,13 @@ test('種類に .clip を選んで作ると、.clip のライブラリを作る'
   await page.getByRole('button', { name: '新しいライブラリを作る' }).click()
   await expect(page.getByRole('banner')).toBeVisible()
   expect(created).toEqual(['create_library: clip'])
+  await expect(page.getByRole('banner').getByRole('button', { name: 'アイデアボード' })).toHaveCount(0)
+})
+
+test('画像のライブラリを作ると、アイデアボードの入口を出す', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: '新しいライブラリを作る' }).click()
+  await expect(page.getByRole('banner').getByRole('button', { name: 'アイデアボード' })).toBeVisible()
 })
 
 test('一覧からライブラリを開くとギャラリー画面の枠が表示される', async ({ page }) => {

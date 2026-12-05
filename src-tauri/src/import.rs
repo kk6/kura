@@ -11,8 +11,9 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::category;
+use crate::clip;
 use crate::fileops::{self, OnConflict, Request};
-use crate::library::{self, err, Access, Library};
+use crate::library::{self, err, Access, Kind, Library};
 use crate::source::{self, Note};
 
 const THUMB_WIDTH: u32 = 320;
@@ -61,12 +62,21 @@ pub enum Outcome {
     Unsupported,
 }
 
-pub(crate) fn supported(bytes: &[u8]) -> Option<ImageFormat> {
-    match image::guess_format(bytes) {
-        Ok(f @ (ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP | ImageFormat::Gif)) => {
-            Some(f)
-        }
-        _ => None,
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Format {
+    Image(ImageFormat),
+    Clip,
+}
+
+pub(crate) fn supported(kind: Kind, bytes: &[u8]) -> Option<Format> {
+    match kind {
+        Kind::Image => match image::guess_format(bytes) {
+            Ok(
+                f @ (ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP | ImageFormat::Gif),
+            ) => Some(Format::Image(f)),
+            _ => None,
+        },
+        Kind::Clip => clip::is_clip(bytes).then_some(Format::Clip),
     }
 }
 
@@ -86,21 +96,32 @@ pub(crate) struct Rendered {
 pub(crate) fn render(
     root: &Path,
     bytes: &[u8],
-    format: ImageFormat,
+    format: Format,
     hash: &str,
     src: &Path,
 ) -> Result<Rendered, String> {
     let unreadable = |e: image::ImageError| format!("画像を読めません（{}、{e}）", src.display());
-    let mut decoder = ImageReader::with_format(Cursor::new(bytes), format)
-        .into_decoder()
-        .map_err(unreadable)?;
-    let orientation = decoder.orientation().map_err(unreadable)?;
-    let mut img = DynamicImage::from_decoder(decoder).map_err(unreadable)?;
-    // 幅と高さは、Exif の向きを反映した表示上の値にする。WebKit も向きを反映して表示するため
-    img.apply_orientation(orientation);
-    let (width, height) = (img.width(), img.height());
-    let thumb = flatten(&match width > THUMB_WIDTH {
-        true => img.thumbnail(THUMB_WIDTH, height),
+    let (img, width, height) = match format {
+        Format::Image(format) => {
+            let mut decoder = ImageReader::with_format(Cursor::new(bytes), format)
+                .into_decoder()
+                .map_err(unreadable)?;
+            let orientation = decoder.orientation().map_err(unreadable)?;
+            let mut img = DynamicImage::from_decoder(decoder).map_err(unreadable)?;
+            // 幅と高さは、Exif の向きを反映した表示上の値にする。WebKit も向きを反映して表示するため
+            img.apply_orientation(orientation);
+            let (width, height) = (img.width(), img.height());
+            (img, width, height)
+        }
+        Format::Clip => {
+            let clip = clip::read(bytes).map_err(|e| format!("{e}（{}）", src.display()))?;
+            let img = image::load_from_memory_with_format(&clip.preview, ImageFormat::Png)
+                .map_err(unreadable)?;
+            (img, clip.width, clip.height)
+        }
+    };
+    let thumb = flatten(&match img.width() > THUMB_WIDTH {
+        true => img.thumbnail(THUMB_WIDTH, img.height()),
         false => img,
     });
     let color = average(&thumb);
@@ -150,7 +171,7 @@ pub fn import(
     category: Option<i64>,
 ) -> Result<(Outcome, Option<String>), String> {
     let bytes = fs::read(src).map_err(|e| format!("{} を読めません（{e}）", src.display()))?;
-    let Some(format) = supported(&bytes) else {
+    let Some(format) = supported(lib.kind()?, &bytes) else {
         return Ok((Outcome::Unsupported, None));
     };
     let hash = sha256(&bytes);
@@ -385,11 +406,15 @@ mod tests {
     }
 
     fn setup() -> Env {
+        setup_kind(library::Kind::Image)
+    }
+
+    fn setup_kind(kind: library::Kind) -> Env {
         let dir = match std::env::var_os("KURA_TEST_DIR") {
             Some(base) => tempfile::tempdir_in(base).unwrap(),
             None => tempfile::tempdir().unwrap(),
         };
-        let lib = library::create(dir.path(), crate::library::Kind::Image).unwrap();
+        let lib = library::create(dir.path(), kind).unwrap();
         Env {
             _lib_dir: dir,
             outside: tempfile::tempdir().unwrap(),
@@ -412,6 +437,61 @@ mod tests {
             .unwrap();
         set_mtime(&path);
         path
+    }
+
+    fn make_clip(env: &Env, name: &str, canvas: (f64, f64), color: [u8; 3]) -> PathBuf {
+        let path = env.outside.path().join(name);
+        let preview = crate::clip::tests::png(72, 102, color);
+        fs::write(&path, crate::clip::tests::file(canvas, &preview)).unwrap();
+        set_mtime(&path);
+        path
+    }
+
+    #[test]
+    fn clipのライブラリはclipをキャンバスの大きさとプレビューのサムネイルで取り込む() {
+        let mut env = setup_kind(library::Kind::Clip);
+        let src = make_clip(&env, "絵.clip", (2894.0, 4093.0), [200, 30, 40]);
+
+        let id = added(import(&mut env.lib, &src, None).unwrap());
+
+        let r = row(&env.lib, id);
+        assert_eq!(
+            (r.file_name.as_str(), r.width, r.height),
+            ("絵.clip", 2894, 4093)
+        );
+        assert_eq!(r.color, "#c81e28");
+        let thumb = image::open(library::thumb_path(&env.lib.root, &r.hash)).unwrap();
+        assert_eq!((thumb.width(), thumb.height()), (72, 102));
+        assert_eq!(files(&env.lib.root.join("_未分類")), ["絵.clip"]);
+    }
+
+    #[test]
+    fn 種類に合わない形式は取り込まない() {
+        let mut image_env = setup();
+        let clip = make_clip(&image_env, "絵.clip", (100.0, 100.0), [0, 0, 0]);
+        assert_eq!(
+            import(&mut image_env.lib, &clip, None).unwrap(),
+            Outcome::Unsupported
+        );
+
+        let mut clip_env = setup_kind(library::Kind::Clip);
+        let png = make(&clip_env, "a.png", 4, 4, [0, 0, 0, 255], ImageFormat::Png);
+        assert_eq!(
+            import(&mut clip_env.lib, &png, None).unwrap(),
+            Outcome::Unsupported
+        );
+        assert_eq!(count(&image_env.lib) + count(&clip_env.lib), 0);
+    }
+
+    #[test]
+    fn プレビューを読めないclipはエラーにして何も残さない() {
+        let mut env = setup_kind(library::Kind::Clip);
+        let src = env.outside.path().join("壊れた.clip");
+        fs::write(&src, b"CSFCHUNK\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x18").unwrap();
+
+        assert!(import(&mut env.lib, &src, None).is_err());
+        assert_eq!(count(&env.lib), 0);
+        assert_eq!(files(&env.lib.root.join("_未分類")), Vec::<String>::new());
     }
 
     fn set_mtime(path: &Path) {

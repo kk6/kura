@@ -134,7 +134,10 @@ impl Calc {
     pub fn pass(&self, lib: &impl Access) {
         let gen = self.generation();
         lock(&self.0.status).error = None;
-        if !(self.0.env.enabled)() {
+        let images = lib
+            .with(|l| l.kind())
+            .is_ok_and(|k| k == library::Kind::Image);
+        if !(self.0.env.enabled)() || !images {
             self.update(|s| *s = Status::default());
             return;
         }
@@ -640,6 +643,19 @@ mod tests {
         r.pass();
 
         assert_eq!(r.starts.load(Ordering::SeqCst), 1);
+        assert_eq!(r.calc.status(), Status::default());
+    }
+
+    #[test]
+    fn 画像以外のライブラリではワーカーを起動せず状態が初期値になる() {
+        let r = rig();
+        let other = tempfile::tempdir().unwrap();
+        *lock(&r.lib) = Some(library::create(other.path(), library::Kind::Clip).unwrap());
+        r.add("A", 1);
+
+        r.pass();
+
+        assert_eq!(r.starts.load(Ordering::SeqCst), 0);
         assert_eq!(r.calc.status(), Status::default());
     }
 

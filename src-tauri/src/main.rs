@@ -2,6 +2,7 @@ mod backfill;
 pub mod board;
 mod calc;
 mod category;
+mod clip;
 mod clipboard;
 mod features;
 mod fileops;
@@ -130,12 +131,24 @@ fn activate(
 ) -> Result<PathBuf, String> {
     let lib = result.inspect_err(|e| log::warn!("{e}"))?;
     let root = lib.root.clone();
+    let images = lib.kind()? == library::Kind::Image;
     allow_assets(app, &root).map_err(|e| e.to_string())?;
     if let Err(e) = recent::push(&recent_file(app)?, &root) {
         log::error!("最近使ったライブラリを保存できません：{e}");
     }
     *current.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(lib);
     windows::close_board(app);
+    let s = load_settings(app.clone());
+    if let Err(e) = menu::build(
+        app,
+        s.board_enabled && images,
+        s.similarity_enabled && images,
+        s.hide_mode,
+    )
+    .and_then(|m| app.set_menu(m))
+    {
+        log::warn!("ライブラリの種類に合わせてメニューを変えられません：{e}");
+    }
     log::info!("ライブラリを開きました：{}", root.display());
     app.state::<calc::Calc>().wake();
     app.state::<origin::Search>().cancel();
@@ -177,6 +190,11 @@ async fn save_settings(app: AppHandle, settings: settings::Settings) -> Result<(
         Some(windows::settle(&app, &[BOARD]).await?)
     };
     let mut similarity = None;
+    let images = app
+        .state::<Current>()
+        .0
+        .with(|l| l.kind())
+        .map_or(true, |k| k == library::Kind::Image);
     settings::save_and_apply(&settings_file(&app)?, &settings, |before, after| {
         similarity = Some((before.similarity_enabled, after.similarity_enabled));
         if after.board_enabled == before.board_enabled
@@ -186,8 +204,8 @@ async fn save_settings(app: AppHandle, settings: settings::Settings) -> Result<(
         }
         menu::build(
             &app,
-            after.board_enabled,
-            after.similarity_enabled,
+            after.board_enabled && images,
+            after.similarity_enabled && images,
             after.hide_mode,
         )
         .and_then(|m| app.set_menu(m))

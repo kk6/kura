@@ -57,8 +57,8 @@ fn movable(lib: &Library, path: &Path) -> Result<PathBuf, String> {
     let n = fs::File::open(path)
         .and_then(|mut f| f.read(&mut head))
         .map_err(|e| format!("{} を読めません（{e}）", path.display()))?;
-    if import::supported(&head[..n]).is_some() {
-        return Err("画像として登録できる形式です".into());
+    if import::supported(lib.kind()?, &head[..n]).is_some() {
+        return Err("このライブラリに登録できる形式です".into());
     }
     Ok(rel)
 }
