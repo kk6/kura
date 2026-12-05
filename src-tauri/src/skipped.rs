@@ -116,9 +116,9 @@ pub fn tidy(
         (path.to_path_buf(), "このファイル"),
         (lib.root.join(&kept), "登録済みの画像"),
     ] {
-        let bytes =
-            fs::read(&p).map_err(|e| format!("{what}を読めません（{}、{e}）", p.display()))?;
-        if import::sha256(&bytes) != hash {
+        let actual = import::hash_file(&p)
+            .map_err(|e| format!("{what}を読めません（{}、{e}）", p.display()))?;
+        if actual != hash {
             return Err(format!(
                 "{what}の中身が変わっています。差分を確認してから、もう一度試してください"
             ));
