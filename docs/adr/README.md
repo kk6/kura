@@ -48,3 +48,4 @@ ADR を書くのは、次の3つがそろう判断だけにする。Kura では�
 | [0034](0034-reading-column-for-tags-and-categories.md) | タグとカテゴリの読み仮名を DB の列に持ち、照らすのは画面の wanakana で行う |
 | [0035](0035-clip-work-folder-as-library.md) | CLIP STUDIO PAINT の作業フォルダを、そのまま .clip のライブラリにする |
 | [0036](0036-library-kind-in-db.md) | ライブラリの種類を DB に持ち、画像以外の資料も images テーブルに入れる |
+| [0037](0037-video-thumbnail-with-avfoundation.md) | 動画のサムネイルは AVFoundation で取り出し、ffmpeg を同梱しない |
