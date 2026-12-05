@@ -199,23 +199,28 @@ mod tests {
         assert!(b > 200 && r < 60, "{r} {b}");
     }
 
-    #[link(name = "VideoToolbox", kind = "framework")]
-    unsafe extern "C" {
-        fn VTIsHardwareDecodeSupported(codec_type: u32) -> u8;
-    }
-
-    // AVFoundation は AV1 をハードウェアでしかデコードしない。M3 より前のチップ（CI の macOS の
-    // 仮想マシンを含む）では AV1 をまったく読めないので、その環境では確かめない
-    fn av1_decodable() -> bool {
-        unsafe { VTIsHardwareDecodeSupported(u32::from_be_bytes(*b"av01")) != 0 }
+    // AV1 を読めない Mac がある（M3 より前のチップや CI の仮想マシン。仮想マシンは VideoToolbox に
+    // ハードウェアで読めると答えるが、実際には読めない）。そこでは、キーフレームの先頭のコマも読めないので確かめない
+    fn first_frame_decodable(path: &Path) -> bool {
+        unsafe {
+            let url = NSURL::fileURLWithPath(&NSString::from_str(path.to_str().unwrap()));
+            let asset = AVURLAsset::URLAssetWithURL_options(&url, None);
+            let generator = AVAssetImageGenerator::assetImageGeneratorWithAsset(&asset);
+            generator.setRequestedTimeToleranceBefore(kCMTimeZero);
+            generator.setRequestedTimeToleranceAfter(kCMTimeZero);
+            #[allow(deprecated)]
+            let r = generator.copyCGImageAtTime_actualTime_error(kCMTimeZero, std::ptr::null_mut());
+            r.is_ok()
+        }
     }
 
     #[test]
     fn ちょうどの時刻で取り出せない動画は近いキーフレームで取り出す() {
-        if !av1_decodable() {
+        let av1 = sample("av1.mp4");
+        if !first_frame_decodable(&av1) {
             return;
         }
-        let f = frame(&sample("av1.mp4"), 320).unwrap();
+        let f = frame(&av1, 320).unwrap();
         assert_eq!((f.width, f.height), (128, 96));
     }
 
