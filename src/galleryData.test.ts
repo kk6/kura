@@ -32,6 +32,7 @@ const image = (id: number, fields: Partial<Image> = {}): Image => ({
 })
 
 const gallery = (images: Image[] = []): Gallery => ({
+  kind: 'image',
   images,
   categories: [
     { id: 3, name: '椅子', parent_id: 2, collapsed: false },

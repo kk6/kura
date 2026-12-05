@@ -2,8 +2,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { useEffect, useState } from 'react'
 import Gallery from './Gallery'
-import type { Settings } from './galleryTypes'
-import LibrarySelect, { type LibraryKind, type OpenCommand } from './LibrarySelect'
+import type { LibraryKind, Settings } from './galleryTypes'
+import LibrarySelect, { type OpenCommand } from './LibrarySelect'
 
 type Screen =
   { kind: 'loading' } | { kind: 'select'; error?: string } | { kind: 'gallery'; path: string; opened: number }

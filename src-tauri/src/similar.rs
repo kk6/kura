@@ -229,7 +229,8 @@ pub fn search_file(
         return Err("フォルダでは探せません。画像を1枚選んでください".into());
     }
     let bytes = fs::read(path).map_err(|e| format!("画像を読めません（{e}）"))?;
-    let format = import::supported(&bytes).ok_or("対応していない形式のファイルでは探せません")?;
+    let format = import::supported(library::Kind::Image, &bytes)
+        .ok_or("対応していない形式のファイルでは探せません")?;
     let hash = import::sha256(&bytes);
     let n = SCRATCH.fetch_add(1, Ordering::SeqCst);
     let dir = Scratch(temp.join(format!("kura-search-{}-{n}", std::process::id())));

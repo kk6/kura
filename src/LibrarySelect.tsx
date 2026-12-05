@@ -1,11 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
 import { ask, open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState } from 'react'
+import type { LibraryKind } from './galleryTypes'
 import Status from './Status'
 import './LibrarySelect.css'
 
 export type OpenCommand = 'create_library' | 'open_library'
-export type LibraryKind = 'image' | 'clip'
 
 const KINDS: [LibraryKind, string][] = [
   ['image', '画像のライブラリ'],

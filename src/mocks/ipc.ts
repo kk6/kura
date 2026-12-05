@@ -1,7 +1,7 @@
 import { emit } from '@tauri-apps/api/event'
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 import { subtree } from '../categoryTree'
-import type { Assigned, Category, Done, Gallery, Image, Restored, Settings } from '../galleryTypes'
+import type { Assigned, Category, Done, Gallery, Image, LibraryKind, Restored, Settings } from '../galleryTypes'
 import type { FeaturesStatus, Report, ScanReport, Skipped } from '../importTypes'
 import type { Added, BoardSummary, EditingBoard, Item, Snapshot, Target, Viewport } from '../board/types'
 import photos from 'virtual:docs-photos'
@@ -10,19 +10,19 @@ type Handler = (args: Record<string, unknown> | undefined) => unknown
 
 const RECENT = ['/Volumes/外付けSSD/参考資料', '/Users/me/Pictures/Kura ライブラリ']
 
-let created = false
+let created: LibraryKind | null = null
 
 const openLibrary: Handler = (args) => {
   const path = String(args?.path)
   if (path.startsWith('/Volumes/')) throw `ライブラリが見つかりません（${path}）`
-  created = false
+  created = null
   return path
 }
 
 const createLibrary: Handler = (args) => {
   if (args?.kind !== 'image' && args?.kind !== 'clip') throw `ライブラリの種類が分かりません（${args?.kind}）`
   console.info(`create_library: ${args.kind}`)
-  created = true
+  created = args.kind
   return args?.path
 }
 
@@ -61,6 +61,7 @@ const IMAGES: Image[] = Array.from({ length: COUNT }, (_, i) => {
 })
 
 const GALLERY: Gallery = {
+  kind: 'image',
   images: IMAGES,
   categories: photos
     ? PHOTO_CATEGORIES.map((path, i) => ({
@@ -915,7 +916,7 @@ const takeBoardReveal: Handler = () => {
 const showBoardWindow: Handler = () => console.info('board window')
 
 const loadGallery: Handler = () => {
-  if (created) return { images: [], categories: [], tags: [] }
+  if (created) return { kind: created, images: [], categories: [], tags: [] }
   const collapsed = new Set(stored<number[]>('mock.collapsed', []))
   // 本物の IPC と同じく複製を返す。画面の state とモックの値を同じ配列にしないため
   const g = structuredClone(GALLERY)
