@@ -820,6 +820,8 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
 
   const reveal = (id?: number) =>
     invoke('show_in_finder', { id }).catch((e) => setResult({ kind: 'error', message: `Finder で開けません（${e}）` }))
+  const openInApp = (id: number) =>
+    invoke('open_in_app', { id }).catch((e) => setResult({ kind: 'error', message: `アプリで開けません（${e}）` }))
 
   const [asking, setAsking] = useState<'purge' | 'empty' | 'forget' | null>(null)
   const askedName = selected.length === 1 ? `「${selected[0].file_name}」` : `選んだ画像 ${ids.length}枚`
@@ -1139,6 +1141,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
               onTrash={trashImages}
               onMark={mark}
               onReveal={reveal}
+              onOpenInApp={lib.data.kind === 'clip' ? openInApp : undefined}
               onOpen={() => setZoom(true)}
               onAddToBoard={boardOn ? addToBoard : undefined}
               onFindSimilar={similarityOn ? findSimilar : undefined}

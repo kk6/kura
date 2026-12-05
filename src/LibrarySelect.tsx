@@ -19,6 +19,16 @@ type Props = {
   onForget: (path: string) => void
 }
 
+async function gatherLooseClips(path: string) {
+  const count = await invoke<number>('loose_clips', { path })
+  if (count === 0) return true
+  return ask(
+    `フォルダの直下にある .clip ${count}件を _未分類 フォルダへ移します。` +
+      '移した .clip は、CLIP STUDIO PAINT の「最近使ったファイル」から開けなくなります。\n移してライブラリを作りますか？',
+    { title: 'Kura', kind: 'warning', okLabel: '移して作る', cancelLabel: 'キャンセル' },
+  )
+}
+
 const folderName = (path: string) => path.split('/').filter(Boolean).pop() ?? path
 
 export default function LibrarySelect({ recent, error, onOpen, onForget }: Props) {
@@ -33,7 +43,12 @@ export default function LibrarySelect({ recent, error, onOpen, onForget }: Props
   }, [recent])
 
   async function pick(command: OpenCommand) {
-    const title = command === 'create_library' ? '空のフォルダを選ぶ' : 'ライブラリのフォルダを選ぶ'
+    const creating = command === 'create_library'
+    const title = !creating
+      ? 'ライブラリのフォルダを選ぶ'
+      : kind === 'clip'
+        ? '作業フォルダを選ぶ'
+        : '空のフォルダを選ぶ'
     const path = await open({ directory: true, canCreateDirectories: true, title })
     if (!path) return
     const warning = await invoke<string | null>('location_warning', { path })
@@ -46,7 +61,8 @@ export default function LibrarySelect({ recent, error, onOpen, onForget }: Props
       })
       if (!ok) return
     }
-    onOpen(command, path, command === 'create_library' ? kind : undefined)
+    if (creating && kind === 'clip' && !(await gatherLooseClips(path))) return
+    onOpen(command, path, creating ? kind : undefined)
   }
 
   return (

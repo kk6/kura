@@ -29,6 +29,7 @@ mod terminate;
 mod trash;
 mod windows;
 mod worker;
+mod workfolder;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -618,7 +619,21 @@ fn create_library(
     kind: library::Kind,
 ) -> Result<PathBuf, String> {
     release(&current, &calc);
-    activate(&app, &current, library::create(&path, kind))
+    let created = library::create(&path, kind).map(|mut lib| {
+        for e in workfolder::gather(&mut lib) {
+            log::warn!(
+                "直下の .clip を {} へ移せません：{e}",
+                library::UNCATEGORIZED_DIR
+            );
+        }
+        lib
+    });
+    activate(&app, &current, created)
+}
+
+#[tauri::command]
+fn loose_clips(path: PathBuf) -> Result<usize, String> {
+    workfolder::loose_clips(&path).map(|names| names.len())
 }
 
 #[tauri::command]
@@ -680,6 +695,12 @@ fn show_in_finder(current: State<Current>, id: Option<i64>) -> Result<(), String
     } else {
         Err(format!("Finder で開けません（{status}）"))
     }
+}
+
+#[tauri::command]
+fn open_in_app(current: State<Current>, id: i64) -> Result<(), String> {
+    let path = current.0.with(|lib| Ok(gallery::detail(lib, id)?.path))?;
+    source::open("open", &path.to_string_lossy())
 }
 
 #[tauri::command]
@@ -927,10 +948,9 @@ async fn scan_library(app: AppHandle) -> Result<sync::Report, String> {
         })
         .and_then(|mut r| {
             if settings_file(&app).is_ok_and(|f| settings::load(&f).set_aside_unsupported) {
-                current.0.with(|lib| {
-                    skipped::set_aside(lib, &mut r.skipped);
-                    Ok(())
-                })?;
+                current
+                    .0
+                    .with(|lib| skipped::set_aside_after_scan(lib, &mut r.skipped))?;
             }
             Ok(r)
         });
@@ -1216,11 +1236,13 @@ fn main() {
             windows::report_gallery,
             location_warning,
             create_library,
+            loose_clips,
             open_library,
             import_paths,
             load_gallery,
             image_detail,
             show_in_finder,
+            open_in_app,
             open_source_url,
             search_google,
             open_help_link,
