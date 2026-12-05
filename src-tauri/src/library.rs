@@ -258,16 +258,25 @@ pub fn create(root: &Path, kind: Kind) -> Result<Library, String> {
 fn create_with(root: &Path, migrations: &[&str], kind: Kind) -> Result<Library, String> {
     let entries = fs::read_dir(root)
         .map_err(|e| format!("フォルダを読めません（{}、{e}）", root.display()))?;
-    for entry in entries {
-        if entry.map_err(err)?.file_name() != ".DS_Store" {
-            return Err("空のフォルダを選んでください".into());
-        }
-    }
     let kura = root.join(KURA_DIR);
     let uncategorized = root.join(UNCATEGORIZED_DIR);
+    if kind == Kind::Image {
+        for entry in entries {
+            if entry.map_err(err)?.file_name() != ".DS_Store" {
+                return Err("空のフォルダを選んでください".into());
+            }
+        }
+    } else if kura.exists() {
+        return Err(
+            "このフォルダはもうライブラリです。「ライブラリを開く」から開いてください".into(),
+        );
+    }
+    let had_uncategorized = uncategorized.is_dir();
     let result = (|| {
         fs::create_dir(&kura).map_err(err)?;
-        fs::create_dir(&uncategorized).map_err(err)?;
+        if !had_uncategorized {
+            fs::create_dir(&uncategorized).map_err(err)?;
+        }
         let lib = connect(root, migrations)?;
         if kind != Kind::Image {
             lib.conn
@@ -278,7 +287,9 @@ fn create_with(root: &Path, migrations: &[&str], kind: Kind) -> Result<Library, 
     })();
     if result.is_err() {
         let _ = fs::remove_dir_all(&kura);
-        let _ = fs::remove_dir(&uncategorized);
+        if !had_uncategorized {
+            let _ = fs::remove_dir(&uncategorized);
+        }
     }
     result
 }
@@ -338,7 +349,7 @@ fn apply_op(tx: &Transaction, op: &PendingOp) -> Result<(), String> {
         crate::category::TRASH_CATEGORY => crate::category::apply_trash_category(tx, op),
         crate::trash::TRASH_IMAGE => crate::trash::apply_trash(tx, op),
         crate::trash::RESTORE_IMAGE => crate::trash::apply_restore(tx, op),
-        crate::skipped::SET_ASIDE | crate::skipped::TRASH_DUPLICATE => {
+        crate::skipped::SET_ASIDE | crate::skipped::TRASH_DUPLICATE | crate::workfolder::GATHER => {
             crate::skipped::apply_none(tx, op)
         }
         _ => Err(format!("未知の操作の種類です（{}）", op.kind)),
@@ -675,6 +686,36 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         create(dir.path(), Kind::Image).unwrap();
         assert!(create(dir.path(), Kind::Image).is_err());
+        assert!(create(dir.path(), Kind::Clip).is_err());
+    }
+
+    #[test]
+    fn clipのライブラリは中身のある作業フォルダに作り中身を変えない() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("作品")).unwrap();
+        fs::write(dir.path().join("作品/a.clip"), b"clip").unwrap();
+        fs::write(dir.path().join("b.png"), b"png").unwrap();
+
+        create(dir.path(), Kind::Clip).unwrap();
+
+        assert_eq!(
+            entries(dir.path()),
+            [KURA_DIR, UNCATEGORIZED_DIR, "b.png", "作品"]
+        );
+        assert_eq!(fs::read(dir.path().join("作品/a.clip")).unwrap(), b"clip");
+    }
+
+    #[test]
+    fn clipのライブラリは既にある未分類のフォルダを使い作成に失敗しても消さない() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join(UNCATEGORIZED_DIR)).unwrap();
+        fs::write(dir.path().join(UNCATEGORIZED_DIR).join("a.clip"), b"clip").unwrap();
+
+        assert!(create_with(dir.path(), &["NOT SQL"], Kind::Clip).is_err());
+        assert_eq!(entries(dir.path()), [UNCATEGORIZED_DIR]);
+
+        create(dir.path(), Kind::Clip).unwrap();
+        assert_eq!(entries(dir.path()), [KURA_DIR, UNCATEGORIZED_DIR]);
     }
 
     #[test]

@@ -7,12 +7,19 @@ use rusqlite::Transaction;
 use crate::category;
 use crate::fileops::{self, OnConflict, PendingOp, Request};
 use crate::import::{self, Reason, Skipped};
-use crate::library::{err, Library, DUPLICATES_DIR, UNSUPPORTED_DIR};
+use crate::library::{err, Kind, Library, DUPLICATES_DIR, UNSUPPORTED_DIR};
 
 pub const SET_ASIDE: &str = "set_aside";
 pub const TRASH_DUPLICATE: &str = "trash_duplicate";
 
 pub fn apply_none(_: &Transaction, _: &PendingOp) -> Result<(), String> {
+    Ok(())
+}
+
+pub fn set_aside_after_scan(lib: &mut Library, skipped: &mut [Skipped]) -> Result<(), String> {
+    if lib.kind()? == Kind::Image {
+        set_aside(lib, skipped);
+    }
     Ok(())
 }
 
@@ -206,6 +213,28 @@ mod tests {
             b"B"
         );
         assert_eq!(pending(&lib), 0);
+    }
+
+    #[test]
+    fn 差分検出の後の自動の移動は画像のライブラリだけで行う() {
+        let (_d, mut lib) = setup();
+        put_file(&lib, "_未分類/a.mp4", b"A");
+        let mut s = vec![unsupported(&lib, "_未分類/a.mp4")];
+
+        set_aside_after_scan(&mut lib, &mut s).unwrap();
+
+        assert_eq!(files(&lib, UNSUPPORTED_DIR), ["a.mp4"]);
+
+        let d = tempfile::tempdir().unwrap();
+        let mut clip = library::create(d.path(), library::Kind::Clip).unwrap();
+        put_file(&clip, "_未分類/書き出し.png", b"P");
+        let mut s = vec![unsupported(&clip, "_未分類/書き出し.png")];
+
+        set_aside_after_scan(&mut clip, &mut s).unwrap();
+
+        assert!(clip.root.join("_未分類/書き出し.png").is_file());
+        assert!(!clip.root.join(UNSUPPORTED_DIR).exists());
+        assert_eq!(s[0].reason, Reason::Unsupported);
     }
 
     #[test]

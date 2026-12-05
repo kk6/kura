@@ -33,6 +33,7 @@ type Props = {
   onMerge?: () => void
   onFindSimilar?: () => void
   onReveal: (id: number) => void
+  onOpenInApp?: (id: number) => void
   onOpen: () => void
   onClose: () => void
 }
@@ -344,6 +345,12 @@ export default function Detail(props: Props) {
               </button>
             )}
             {add}
+            {props.onOpenInApp && (
+              <button type="button" className="button" onClick={() => props.onOpenInApp?.(image.id)}>
+                <Icon d={ICONS.externalLink} />
+                CLIP STUDIO PAINTで開く
+              </button>
+            )}
             <button type="button" className="button" onClick={() => props.onReveal(image.id)}>
               <Icon d={ICONS.folder} />
               Finderで表示

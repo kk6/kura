@@ -59,6 +59,47 @@ test('種類に .clip を選んで作ると、.clip のライブラリを作る'
   await expect(page.getByRole('banner').getByRole('button', { name: 'アイデアボード' })).toHaveCount(0)
 })
 
+test('直下に .clip がある作業フォルダから .clip のライブラリを作るときは、枚数を見せて確かめる', async ({ page }) => {
+  const logs: string[] = []
+  page.on('console', (m) => /^(create_library|dialog):/.test(m.text()) && logs.push(m.text()))
+  await page.addInitScript(() => sessionStorage.setItem('mock.looseClips', '3'))
+  await page.goto('/')
+  await page.getByRole('combobox', { name: '作るライブラリの種類' }).selectOption('.clip のライブラリ')
+  await page.getByRole('button', { name: '新しいライブラリを作る' }).click()
+  await expect.poll(() => logs).toHaveLength(1)
+  expect(logs[0]).toContain('直下にある .clip 3件を _未分類 フォルダへ移します')
+  expect(logs[0]).toContain('「最近使ったファイル」')
+  await expect(page.getByRole('main', { name: 'ライブラリ選択' })).toBeVisible()
+
+  await page.evaluate(() => sessionStorage.setItem('mock.answer', '移して作る'))
+  await page.getByRole('button', { name: '新しいライブラリを作る' }).click()
+  await expect(page.getByRole('banner')).toBeVisible()
+  expect(logs.slice(2)).toEqual(['create_library: clip'])
+})
+
+test('.clip のライブラリでは、詳細パネルから既定のアプリで開ける', async ({ page }) => {
+  const opened: string[] = []
+  page.on('console', (m) => m.text().startsWith('open_in_app:') && opened.push(m.text()))
+  await page.addInitScript(() => sessionStorage.setItem('mock.kind', 'clip'))
+  await page.goto('/')
+  await page.getByRole('button', { name: /Kura ライブラリ/ }).click()
+  await page.locator('.list__thumb').first().click()
+  await page
+    .getByRole('complementary', { name: '詳細' })
+    .getByRole('button', { name: 'CLIP STUDIO PAINTで開く' })
+    .click()
+  await expect.poll(() => opened).toEqual([expect.stringMatching(/^open_in_app: \d+$/)])
+})
+
+test('画像のライブラリでは、既定のアプリで開くボタンを出さない', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Kura ライブラリ/ }).click()
+  await page.locator('.list__thumb').first().click()
+  const detail = page.getByRole('complementary', { name: '詳細' })
+  await expect(detail.getByRole('button', { name: 'Finderで表示' })).toBeVisible()
+  await expect(detail.getByRole('button', { name: 'CLIP STUDIO PAINTで開く' })).toHaveCount(0)
+})
+
 test('画像のライブラリを作ると、アイデアボードの入口を出す', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: '新しいライブラリを作る' }).click()

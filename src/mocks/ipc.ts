@@ -919,7 +919,7 @@ const loadGallery: Handler = () => {
   if (created) return { kind: created, images: [], categories: [], tags: [] }
   const collapsed = new Set(stored<number[]>('mock.collapsed', []))
   // 本物の IPC と同じく複製を返す。画面の state とモックの値を同じ配列にしないため
-  const g = structuredClone(GALLERY)
+  const g = { ...structuredClone(GALLERY), kind: (sessionStorage.getItem('mock.kind') as LibraryKind) ?? 'image' }
   g.categories.forEach((c) => (c.collapsed = collapsed.has(c.id)))
   return g
 }
@@ -978,11 +978,13 @@ const handlers: Record<string, Handler> = {
   location_warning: () => null,
   open_library: openLibrary,
   create_library: createLibrary,
+  loose_clips: () => Number(sessionStorage.getItem('mock.looseClips') ?? 0),
   import_paths: importPaths,
   load_gallery: loadGallery,
   report_gallery: (args) => console.info(`report_gallery: ${args?.addable} ${args?.similar} ${args?.dialog}`),
   image_detail: imageDetail,
   show_in_finder: (args) => console.info(`finder: ${args?.id ?? 'root'}`),
+  open_in_app: (args) => console.info(`open_in_app: ${args?.id}`),
   open_source_url: openSourceUrl,
   search_google: searchGoogle,
   open_help_link: (args) => console.info(`browser: ${args?.url}`),
@@ -1066,7 +1068,10 @@ const handlers: Record<string, Handler> = {
   flush_ready: () => null,
   flush_done: (args) => console.info(`flush_done: ${args?.error ?? 'ok'}`),
   'plugin:dialog|save': (args) => `/Users/me/Documents/${(args?.options as { defaultPath?: string })?.defaultPath}`,
-  'plugin:dialog|message': (args) => console.info(`dialog: ${args?.message}`),
+  'plugin:dialog|message': (args) => {
+    console.info(`dialog: ${args?.message}`)
+    return sessionStorage.getItem('mock.answer') ?? undefined
+  },
   'plugin:dialog|open': (args) =>
     sessionStorage.getItem('mock.openPath') ??
     ((args?.options as { multiple?: boolean })?.multiple
