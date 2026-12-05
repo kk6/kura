@@ -10,6 +10,7 @@ export type OpenCommand = 'create_library' | 'open_library'
 const KINDS: [LibraryKind, string][] = [
   ['image', '画像のライブラリ'],
   ['clip', '.clip のライブラリ'],
+  ['video', '動画のライブラリ'],
 ]
 const KIND_LABELS = Object.fromEntries(KINDS) as Record<LibraryKind, string>
 

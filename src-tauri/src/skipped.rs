@@ -17,7 +17,7 @@ pub fn apply_none(_: &Transaction, _: &PendingOp) -> Result<(), String> {
 }
 
 pub fn set_aside_after_scan(lib: &mut Library, skipped: &mut [Skipped]) -> Result<(), String> {
-    if lib.kind()? == Kind::Image {
+    if lib.kind()? != Kind::Clip {
         set_aside(lib, skipped);
     }
     Ok(())

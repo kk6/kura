@@ -361,7 +361,7 @@ fn apply(
                 skip(walk, Reason::Unsupported);
                 return Ok(());
             };
-            let r = import::render(root, &import::read(&f.path)?, format, &hash, &f.path)?;
+            let r = import::render(root, &f.path, format, &hash)?;
             lib.with(|l| {
                 l.conn
                     .execute(
@@ -391,7 +391,7 @@ fn apply(
                 skip(walk, Reason::Duplicate { existing });
                 return Ok(());
             }
-            let r = import::render(root, &import::read(&f.path)?, format, &hash, &f.path)?;
+            let r = import::render(root, &f.path, format, &hash)?;
             let read = source::read(&f.path);
             lib.with(|l| {
                 let tx = l.conn.transaction().map_err(err)?;

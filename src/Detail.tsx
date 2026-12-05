@@ -9,6 +9,12 @@ import Status from './Status'
 import type { Category, Detail as DetailData, Image, Tag } from './galleryTypes'
 import './Detail.css'
 
+const previewStyle = (image: Image) => ({
+  width: `min(100%, calc(var(--size-detail) * ${image.width / image.height}))`,
+  aspectRatio: `${image.width} / ${image.height}`,
+  background: image.color,
+})
+
 type Props = {
   root: string
   categories: Category[]
@@ -34,6 +40,7 @@ type Props = {
   onFindSimilar?: () => void
   onReveal: (id: number) => void
   onOpenInApp?: (id: number) => void
+  video?: boolean
   onOpen: () => void
   onClose: () => void
 }
@@ -279,17 +286,23 @@ export default function Detail(props: Props) {
       ) : (
         <>
           <div className="detail__preview">
-            <img
-              src={convertFileSrc(previewPath(root, image, detail?.path))}
-              alt={`${image.file_name} のプレビュー`}
-              title="ダブルクリックで拡大表示"
-              onDoubleClick={props.onOpen}
-              style={{
-                width: `min(100%, calc(var(--size-detail) * ${image.width / image.height}))`,
-                aspectRatio: `${image.width} / ${image.height}`,
-                background: image.color,
-              }}
-            />
+            {props.video && detail ? (
+              <video
+                key={image.id}
+                src={convertFileSrc(detail.path)}
+                controls
+                aria-label={`${image.file_name} のプレビュー`}
+                style={previewStyle(image)}
+              />
+            ) : (
+              <img
+                src={convertFileSrc(previewPath(root, image, detail?.path))}
+                alt={`${image.file_name} のプレビュー`}
+                title="ダブルクリックで拡大表示"
+                onDoubleClick={props.onOpen}
+                style={previewStyle(image)}
+              />
+            )}
           </div>
           <FileName key={image.id} image={image} onRename={onRename} />
           <p className="detail__meta">

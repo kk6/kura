@@ -78,6 +78,39 @@ test('種類に .clip を選んで作ると、.clip のライブラリを作る'
   await expect(page.getByRole('banner').getByRole('button', { name: 'アイデアボード' })).toHaveCount(0)
 })
 
+test('種類に動画を選んで作ると、動画のライブラリを作り、ボードの入口を出さない', async ({ page }) => {
+  const created: string[] = []
+  page.on('console', (m) => m.text().startsWith('create_library:') && created.push(m.text()))
+  await page.goto('/')
+  await page.getByRole('combobox', { name: '作るライブラリの種類' }).selectOption('動画のライブラリ')
+  await page.getByRole('button', { name: '新しいライブラリを作る' }).click()
+  await expect(page.getByRole('banner')).toBeVisible()
+  expect(created).toEqual(['create_library: video'])
+  await expect(page.getByRole('banner').getByRole('button', { name: 'アイデアボード' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'ファイルを取り込む' })).toBeVisible()
+  await expect(page.getByRole('main', { name: '画像の一覧' })).toContainText('動画がありません')
+})
+
+test('動画のライブラリでは、詳細パネルと拡大表示で元のファイルを動画として出す', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('mock.kind', 'video'))
+  await page.goto('/')
+  await page.getByRole('button', { name: /Kura ライブラリ/ }).click()
+  await page.locator('.list__thumb').first().click()
+  const detail = page.getByRole('complementary', { name: '詳細' })
+  const preview = detail.locator('video')
+  await expect(preview).toHaveAttribute('src', /_未分類\/ref_\d+\.jpg$/)
+  await expect(preview).toHaveAttribute('controls', '')
+  await expect(detail.locator('img')).toHaveCount(0)
+
+  await page.locator('.list__thumb').first().dblclick()
+  const zoom = page.getByRole('region', { name: '拡大表示' })
+  await expect(zoom.locator('video')).toHaveAttribute('src', /ref_\d+\.jpg$/)
+  await expect(zoom.locator('img')).toHaveCount(0)
+  const next = await zoom.getByRole('button', { name: '次の画像' }).boundingBox()
+  const area = await zoom.boundingBox()
+  expect(next!.height).toBeLessThan(area!.height / 2)
+})
+
 test('直下に .clip がある作業フォルダから .clip のライブラリを作るときは、枚数を見せて確かめる', async ({ page }) => {
   const logs: string[] = []
   page.on('console', (m) => /^(create_library|dialog):/.test(m.text()) && logs.push(m.text()))

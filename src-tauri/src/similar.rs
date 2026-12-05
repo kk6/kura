@@ -228,13 +228,12 @@ pub fn search_file(
     if path.is_dir() {
         return Err("フォルダでは探せません。画像を1枚選んでください".into());
     }
-    let bytes = fs::read(path).map_err(|e| format!("画像を読めません（{e}）"))?;
-    let format = import::supported(library::Kind::Image, &bytes)
+    let format = import::sniff(library::Kind::Image, path)?
         .ok_or("対応していない形式のファイルでは探せません")?;
-    let hash = import::sha256(&bytes);
+    let hash = import::hash_file(path).map_err(|e| format!("画像を読めません（{e}）"))?;
     let n = SCRATCH.fetch_add(1, Ordering::SeqCst);
     let dir = Scratch(temp.join(format!("kura-search-{}-{n}", std::process::id())));
-    import::render(&dir.0, &bytes, format, &hash, path)?;
+    import::render(&dir.0, path, format, &hash)?;
     let thumb_path = library::thumb_path(&dir.0, &hash);
     let thumb = fs::read(&thumb_path).map_err(err)?;
     let (computed, values) = calc

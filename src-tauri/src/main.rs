@@ -27,6 +27,7 @@ mod sync;
 mod tag;
 mod terminate;
 mod trash;
+mod video;
 mod windows;
 mod worker;
 mod workfolder;
