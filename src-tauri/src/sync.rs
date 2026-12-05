@@ -333,9 +333,6 @@ fn apply(
     walk: &mut Walk,
     report: &mut Report,
 ) -> Result<(), String> {
-    let bytes =
-        fs::read(&f.path).map_err(|e| format!("{} を読めません（{e}）", f.path.display()))?;
-    let hash = import::sha256(&bytes);
     let skip = |walk: &mut Walk, reason| {
         walk.skipped.push(Skipped {
             path: f.path.clone(),
@@ -348,6 +345,7 @@ fn apply(
             hash: old,
             missing,
         } => {
+            let hash = import::hash_file(&f.path).map_err(|e| import::read_error(&f.path, e))?;
             if hash == old {
                 lib.with(|l| set_found(l, id, &f, None))?;
                 report.returned += missing as usize;
@@ -358,12 +356,12 @@ fn apply(
                 skip(walk, Reason::Duplicate { existing });
                 return Ok(());
             }
-            let Some(format) = import::supported(kind, &bytes) else {
+            let Some(format) = import::sniff(kind, &f.path)? else {
                 gone.insert(old, id);
                 skip(walk, Reason::Unsupported);
                 return Ok(());
             };
-            let r = import::render(root, &bytes, format, &hash, &f.path)?;
+            let r = import::render(root, &import::read(&f.path)?, format, &hash, &f.path)?;
             lib.with(|l| {
                 l.conn
                     .execute(
@@ -379,10 +377,11 @@ fn apply(
             report.updated += 1;
         }
         Work::New { category } => {
-            let Some(format) = import::supported(kind, &bytes) else {
+            let Some(format) = import::sniff(kind, &f.path)? else {
                 skip(walk, Reason::Unsupported);
                 return Ok(());
             };
+            let hash = import::hash_file(&f.path).map_err(|e| import::read_error(&f.path, e))?;
             if let Some(id) = gone.remove(&hash) {
                 lib.with(|l| set_found(l, id, &f, Some(category)))?;
                 report.moved += 1;
@@ -392,7 +391,7 @@ fn apply(
                 skip(walk, Reason::Duplicate { existing });
                 return Ok(());
             }
-            let r = import::render(root, &bytes, format, &hash, &f.path)?;
+            let r = import::render(root, &import::read(&f.path)?, format, &hash, &f.path)?;
             let read = source::read(&f.path);
             lib.with(|l| {
                 let tx = l.conn.transaction().map_err(err)?;

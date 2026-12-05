@@ -1,6 +1,6 @@
 use std::cell::Cell;
-use std::fs;
-use std::io::{BufWriter, Cursor};
+use std::fs::{self, File};
+use std::io::{BufWriter, Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -17,6 +17,7 @@ use crate::library::{self, err, Access, Kind, Library};
 use crate::source::{self, Note};
 
 const THUMB_WIDTH: u32 = 320;
+const HEAD_LEN: u64 = 32;
 
 pub(crate) fn millis(t: SystemTime) -> Result<i64, String> {
     Ok(t.duration_since(UNIX_EPOCH).map_err(err)?.as_millis() as i64)
@@ -80,11 +81,43 @@ pub(crate) fn supported(kind: Kind, bytes: &[u8]) -> Option<Format> {
     }
 }
 
+pub(crate) fn sniff(kind: Kind, path: &Path) -> Result<Option<Format>, String> {
+    let mut head = Vec::new();
+    File::open(path)
+        .and_then(|f| f.take(HEAD_LEN).read_to_end(&mut head))
+        .map_err(|e| read_error(path, e))?;
+    Ok(supported(kind, &head))
+}
+
+pub(crate) fn read(path: &Path) -> Result<Vec<u8>, String> {
+    fs::read(path).map_err(|e| read_error(path, e))
+}
+
+pub(crate) fn read_error(path: &Path, e: std::io::Error) -> String {
+    format!("{} を読めません（{e}）", path.display())
+}
+
+fn hex(digest: &[u8]) -> String {
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 pub(crate) fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    hex(&Sha256::digest(bytes))
+}
+
+pub(crate) fn hash_file(path: &Path) -> std::io::Result<String> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0; 1 << 20];
+    loop {
+        match file.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => hasher.update(&buf[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(hex(&hasher.finalize()))
 }
 
 pub(crate) struct Rendered {
@@ -170,11 +203,10 @@ pub fn import(
     src: &Path,
     category: Option<i64>,
 ) -> Result<(Outcome, Option<String>), String> {
-    let bytes = fs::read(src).map_err(|e| format!("{} を読めません（{e}）", src.display()))?;
-    let Some(format) = supported(lib.kind()?, &bytes) else {
+    let Some(format) = sniff(lib.kind()?, src)? else {
         return Ok((Outcome::Unsupported, None));
     };
-    let hash = sha256(&bytes);
+    let hash = hash_file(src).map_err(|e| read_error(src, e))?;
     if let Some((id, current, trashed)) = lib
         .conn
         .query_row(
@@ -195,7 +227,7 @@ pub fn import(
         };
     }
 
-    let rendered = render(&lib.root, &bytes, format, &hash, src)?;
+    let rendered = render(&lib.root, &read(src)?, format, &hash, src)?;
     let read = source::read(src);
     let meta = fs::metadata(src).map_err(err)?;
     let imported_at = millis(meta.modified().map_err(err)?)?;
@@ -463,6 +495,16 @@ mod tests {
         let thumb = image::open(library::thumb_path(&env.lib.root, &r.hash)).unwrap();
         assert_eq!((thumb.width(), thumb.height()), (72, 102));
         assert_eq!(files(&env.lib.root.join("_未分類")), ["絵.clip"]);
+    }
+
+    #[test]
+    fn ファイルのハッシュは読みながら計算しても中身全体のハッシュと同じ() {
+        let env = setup();
+        let path = env.outside.path().join("大きい.bin");
+        let body: Vec<u8> = (0..1_000_003u32).map(|i| (i * 7 % 251) as u8).collect();
+        fs::write(&path, &body).unwrap();
+
+        assert_eq!(hash_file(&path).unwrap(), sha256(&body));
     }
 
     #[test]
