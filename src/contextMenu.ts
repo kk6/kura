@@ -69,6 +69,7 @@ export function imageMenu(
     board: boolean
     lastBoard?: boolean
     similarity: boolean
+    google: boolean
     merge?: boolean
     unmarked?: boolean
     marked?: boolean
@@ -84,7 +85,8 @@ export function imageMenu(
     ],
     ['category', 'parent'],
     [
-      ...(o.count === 1 ? (['reveal', 'google'] as const) : []),
+      ...(o.count === 1 ? (['reveal'] as const) : []),
+      ...(o.count === 1 && o.google ? (['google'] as const) : []),
       ...(o.unmarked ? ['hide' as const] : []),
       ...(o.marked ? ['unhide' as const] : []),
     ],

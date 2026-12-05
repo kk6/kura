@@ -29,7 +29,7 @@ import StatusbarResult, { FeaturesProgress, OriginProgress, type Result } from '
 import MissingPanel from './MissingPanel'
 import TrashPanel from './TrashPanel'
 import type { Boards } from './board/types'
-import type { Detail as DetailData, Done, Image, Merged, Restored, Settings, Tag } from './galleryTypes'
+import type { Detail as DetailData, Done, Image, Merged, RecentLibrary, Restored, Settings, Tag } from './galleryTypes'
 import type {
   Backfill,
   BackfillCounts,
@@ -56,7 +56,7 @@ const AddDialog = lazy(() => import('./board/AddDialog'))
 
 type Props = {
   root: string
-  recent: string[]
+  recent: RecentLibrary[]
   settings: Settings
   onSettings: (settings: Settings) => Promise<void>
   onSwitch: (path?: string) => void
@@ -417,7 +417,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   }
   const canFindSimilar = similarityOn && only !== null && !!shown?.detail?.similar
   const canTrash = !aside && !settingsOpen && ids.length > 0
-  const canGoogle = only !== null && !settingsOpen
+  const canGoogle = imageLibrary && only !== null && !settingsOpen
   const dialogOpen = useDialogOpen()
   useEffect(() => {
     invoke('report_gallery', {
@@ -701,7 +701,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
   }, [])
 
   async function pick(directory: boolean) {
-    const title = directory ? '取り込むフォルダを選ぶ' : '取り込む画像を選ぶ'
+    const title = directory ? '取り込むフォルダを選ぶ' : imageLibrary ? '取り込む画像を選ぶ' : '取り込むファイルを選ぶ'
     const paths = await open({ multiple: true, directory, title })
     if (paths) start(paths)
   }
@@ -830,6 +830,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
     board: boardOn,
     lastBoard: !!lastBoard,
     similarity: similarityOn,
+    google: imageLibrary,
     merge: canMerge,
     unmarked: selected.some((i) => !i.hidden),
     marked: selected.some((i) => i.hidden),
@@ -943,6 +944,7 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
       <GalleryHeader
         root={root}
         recent={recent}
+        kind={lib.data.kind}
         filter={filter}
         categories={data.categories}
         tags={data.tags}
@@ -1064,7 +1066,9 @@ export default function Gallery({ root, recent, settings, onSettings, onSwitch, 
               ? '元が同じ画像の組は見つかりませんでした'
               : !aside && filtered
                 ? '条件に合う画像がありません'
-                : '画像がありません。「画像を取り込む」を押すか、画像をここにドロップしてください'
+                : imageLibrary
+                  ? '画像がありません。「画像を取り込む」を押すか、画像をここにドロップしてください'
+                  : '.clip がありません。「ファイルを取り込む」を押すか、.clip をここにドロップしてください'
           }
           thumbWidth={thumbWidth}
           sections={sections}

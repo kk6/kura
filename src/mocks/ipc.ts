@@ -1,14 +1,30 @@
 import { emit } from '@tauri-apps/api/event'
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 import { subtree } from '../categoryTree'
-import type { Assigned, Category, Done, Gallery, Image, LibraryKind, Restored, Settings } from '../galleryTypes'
+import type {
+  Assigned,
+  Category,
+  Done,
+  Gallery,
+  Image,
+  LibraryKind,
+  RecentLibrary,
+  Restored,
+  Settings,
+} from '../galleryTypes'
 import type { FeaturesStatus, Report, ScanReport, Skipped } from '../importTypes'
 import type { Added, BoardSummary, EditingBoard, Item, Snapshot, Target, Viewport } from '../board/types'
 import photos from 'virtual:docs-photos'
 
 type Handler = (args: Record<string, unknown> | undefined) => unknown
 
-const RECENT = ['/Volumes/外付けSSD/参考資料', '/Users/me/Pictures/Kura ライブラリ']
+const RECENT: RecentLibrary[] = [
+  { path: '/Volumes/外付けSSD/参考資料', kind: 'image' },
+  { path: '/Users/me/Pictures/Kura ライブラリ', kind: 'image' },
+  { path: '/Users/me/Documents/CLIP 作業', kind: 'clip' },
+]
+
+let opened: LibraryKind = 'image'
 
 let created: LibraryKind | null = null
 
@@ -16,6 +32,7 @@ const openLibrary: Handler = (args) => {
   const path = String(args?.path)
   if (path.startsWith('/Volumes/')) throw `ライブラリが見つかりません（${path}）`
   created = null
+  opened = RECENT.find((r) => r.path === path)?.kind ?? 'image'
   return path
 }
 
@@ -919,7 +936,7 @@ const loadGallery: Handler = () => {
   if (created) return { kind: created, images: [], categories: [], tags: [] }
   const collapsed = new Set(stored<number[]>('mock.collapsed', []))
   // 本物の IPC と同じく複製を返す。画面の state とモックの値を同じ配列にしないため
-  const g = { ...structuredClone(GALLERY), kind: (sessionStorage.getItem('mock.kind') as LibraryKind) ?? 'image' }
+  const g = { ...structuredClone(GALLERY), kind: (sessionStorage.getItem('mock.kind') as LibraryKind) ?? opened }
   g.categories.forEach((c) => (c.collapsed = collapsed.has(c.id)))
   return g
 }
@@ -933,9 +950,12 @@ const setCollapsed: Handler = (args) => {
 
 const handlers: Record<string, Handler> = {
   list_recent_libraries: () => [...RECENT],
-  missing_recent_libraries: () => RECENT.filter((path) => path.startsWith('/Volumes/')),
+  missing_recent_libraries: () => RECENT.filter((r) => r.path.startsWith('/Volumes/')).map((r) => r.path),
   forget_recent_library: (args) => {
-    RECENT.splice(RECENT.indexOf(String(args?.path)), 1)
+    RECENT.splice(
+      RECENT.findIndex((r) => r.path === String(args?.path)),
+      1,
+    )
     return [...RECENT]
   },
   model_size: () => MODEL_SIZE,

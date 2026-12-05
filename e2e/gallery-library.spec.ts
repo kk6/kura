@@ -38,6 +38,25 @@ test('見つからないライブラリだけに「一覧から外す」を出�
   await expect(screen.getByRole('dialog')).toHaveCount(0)
 })
 
+test('最近使ったライブラリに種類を出し、.clip のライブラリでは取り込みの文言を変えて Google 画像検索を出さない', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const screen = page.getByRole('main', { name: 'ライブラリ選択' })
+  await expect(screen.getByRole('button', { name: /^Kura ライブラリ 画像のライブラリ / })).toBeVisible()
+  await expect(screen.getByRole('button', { name: /^CLIP 作業 \.clip のライブラリ / })).toBeVisible()
+
+  await screen.getByRole('button', { name: /^CLIP 作業 / }).click()
+  const library = page.getByRole('combobox', { name: 'ライブラリ' })
+  await expect(library.locator('option:checked')).toHaveText('CLIP 作業（.clip）')
+  await expect(library.locator('option', { hasText: 'Kura ライブラリ' })).toHaveText('Kura ライブラリ')
+  await expect(page.getByRole('button', { name: 'ファイルを取り込む' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '画像を取り込む' })).toHaveCount(0)
+  await page.locator('.list__thumb').first().click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Finderで表示' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Google 画像検索で探す' })).toHaveCount(0)
+})
+
 test('ライブラリを新しく作るとギャラリー画面を出す', async ({ page }) => {
   const created: string[] = []
   page.on('console', (m) => m.text().startsWith('create_library:') && created.push(m.text()))

@@ -94,13 +94,32 @@ fn gated(id: &'static str, label: &str, key: Option<&'static str>) -> Entry {
     }
 }
 
-pub fn layout(name: &str, board: bool, similarity: bool, hide: bool) -> Vec<Sub> {
+pub fn layout(name: &str, board: bool, similarity: bool, google: bool, hide: bool) -> Vec<Sub> {
     use Entry::{Sep, Std as S};
     let sub = |id, title: &str, entries| Sub {
         id,
         title: title.into(),
         entries,
     };
+    let mut found = vec![];
+    if board {
+        found.push(gated(
+            ADD_TO_BOARD,
+            "ボードに追加…",
+            Some("CmdOrCtrl+Shift+B"),
+        ));
+    }
+    if similarity {
+        found.push(gated(
+            FIND_SIMILAR,
+            "似た画像を探す",
+            Some("CmdOrCtrl+Shift+F"),
+        ));
+        found.push(item(FIND_ORIGIN_GROUPS, "元が同じ画像の組を探す…", None));
+    }
+    if google {
+        found.push(gated(SEARCH_GOOGLE, "Google 画像検索で探す", None));
+    }
     let mut file = vec![
         item(
             SWITCH_LIBRARY,
@@ -109,24 +128,11 @@ pub fn layout(name: &str, board: bool, similarity: bool, hide: bool) -> Vec<Sub>
         ),
         Sep,
     ];
-    if board {
-        file.push(gated(
-            ADD_TO_BOARD,
-            "ボードに追加…",
-            Some("CmdOrCtrl+Shift+B"),
-        ));
-    }
-    if similarity {
-        file.push(gated(
-            FIND_SIMILAR,
-            "似た画像を探す",
-            Some("CmdOrCtrl+Shift+F"),
-        ));
-        file.push(item(FIND_ORIGIN_GROUPS, "元が同じ画像の組を探す…", None));
+    if !found.is_empty() {
+        file.extend(found);
+        file.push(Sep);
     }
     file.extend([
-        gated(SEARCH_GOOGLE, "Google 画像検索で探す", None),
-        Sep,
         gated(TRASH, "ゴミ箱へ移す", Some("CmdOrCtrl+Backspace")),
         S(Std::CloseWindow, "ウインドウを閉じる".into()),
     ]);
@@ -205,11 +211,12 @@ pub fn build<R: Runtime>(
     app: &AppHandle<R>,
     board: bool,
     similarity: bool,
+    google: bool,
     hide: bool,
 ) -> tauri::Result<Menu<R>> {
     let name = app.package_info().name.clone();
     let mut subs = vec![];
-    for sub in layout(&name, board, similarity, hide) {
+    for sub in layout(&name, board, similarity, google, hide) {
         let items = sub
             .entries
             .iter()
@@ -355,7 +362,7 @@ mod tests {
     #[test]
     fn すべて_on_なら6章の構成のとおりに並ぶ() {
         assert_eq!(
-            table(&layout("Kura", true, true, false)),
+            table(&layout("Kura", true, true, true, false)),
             [
                 "Kura：Kura について／設定…（⌘,）／サービス／Kura を隠す（⌘H）、ほかを隠す／Kura を終了（⌘Q）",
                 "ファイル：ライブラリを切り替える…（⇧⌘O）／ボードに追加…（⇧⌘B）、似た画像を探す（⇧⌘F）、元が同じ画像の組を探す…、Google 画像検索で探す／ゴミ箱へ移す（⌘Delete）、ウインドウを閉じる（⌘W）",
@@ -369,22 +376,31 @@ mod tests {
 
     #[test]
     fn アイデアボードと類似画像検索が_off_ならその項目を隠す() {
-        let t = table(&layout("Kura", false, false, false));
+        let t = table(&layout("Kura", false, false, true, false));
         assert_eq!(
             t[1],
             "ファイル：ライブラリを切り替える…（⇧⌘O）／Google 画像検索で探す／ゴミ箱へ移す（⌘Delete）、ウインドウを閉じる（⌘W）"
         );
         assert_eq!(t[4], "ウインドウ：しまう、拡大／縮小／ウインドウを閉じる");
-        let t = table(&layout("Kura", true, false, false));
+        let t = table(&layout("Kura", true, false, true, false));
         assert!(t[1].contains("ボードに追加…") && !t[1].contains("似た画像を探す"));
-        let t = table(&layout("Kura", false, true, false));
+        let t = table(&layout("Kura", false, true, true, false));
         assert!(!t[1].contains("ボードに追加…") && t[1].contains("元が同じ画像の組を探す…"));
+    }
+
+    #[test]
+    fn 画像のライブラリでなければgoogle画像検索の項目を隠す() {
+        let t = table(&layout("Kura", false, false, false, false));
+        assert_eq!(
+            t[1],
+            "ファイル：ライブラリを切り替える…（⇧⌘O）／ゴミ箱へ移す（⌘Delete）、ウインドウを閉じる（⌘W）"
+        );
     }
 
     #[test]
     fn 隠すモードの間は印を付ける() {
         let checked = |hide| {
-            layout("Kura", true, true, hide)
+            layout("Kura", true, true, true, hide)
                 .into_iter()
                 .flat_map(|s| s.entries)
                 .find_map(|e| match e {
@@ -398,7 +414,7 @@ mod tests {
 
     #[test]
     fn キーで渡す項目と状態で変わる項目は無効で始まる() {
-        let gated: Vec<_> = layout("Kura", true, true, false)
+        let gated: Vec<_> = layout("Kura", true, true, true, false)
             .into_iter()
             .flat_map(|s| s.entries)
             .filter_map(|e| match e {

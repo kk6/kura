@@ -1,5 +1,5 @@
 import type { Filter } from './filter'
-import type { Category, Tag } from './galleryTypes'
+import type { Category, LibraryKind, RecentLibrary, Tag } from './galleryTypes'
 import { Icon, ICONS } from './icons'
 import SearchBox from './SearchBox'
 import './GalleryHeader.css'
@@ -8,7 +8,8 @@ export const SEARCH_BY_IMAGE = 'search-by-image'
 
 type Props = {
   root: string
-  recent: string[]
+  recent: RecentLibrary[]
+  kind: LibraryKind
   filter: Filter
   categories: Category[]
   tags: Tag[]
@@ -23,7 +24,8 @@ type Props = {
 }
 
 export default function GalleryHeader(props: Props) {
-  const { root, recent, busy } = props
+  const { root, recent, kind, busy } = props
+  const libraries = recent.some((r) => r.path === root) ? recent : [{ path: root, kind }, ...recent]
   return (
     <header className="gallery__header">
       <span className="gallery__brand">
@@ -41,9 +43,10 @@ export default function GalleryHeader(props: Props) {
             onChange={(e) => props.onLeave(e.target.value || undefined)}
           >
             <optgroup label="最近使ったライブラリ">
-              {(recent.includes(root) ? recent : [root, ...recent]).map((path) => (
-                <option key={path} value={path}>
-                  {baseName(path)}
+              {libraries.map((r) => (
+                <option key={r.path} value={r.path}>
+                  {baseName(r.path)}
+                  {r.kind === 'clip' && '（.clip）'}
                 </option>
               ))}
             </optgroup>
@@ -57,7 +60,7 @@ export default function GalleryHeader(props: Props) {
         <span className="gallery__import-buttons" hidden={busy !== null}>
           <button type="button" className="button" onClick={() => props.onPick(false)}>
             <Icon d={ICONS.imagePlus} />
-            画像を取り込む
+            {kind === 'image' ? '画像を取り込む' : 'ファイルを取り込む'}
           </button>
           <button type="button" className="button" onClick={() => props.onPick(true)}>
             <Icon d={ICONS.folderPlus} />

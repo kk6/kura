@@ -19,6 +19,8 @@ export type Tag = { id: number; name: string; reading?: string }
 
 export type LibraryKind = 'image' | 'clip'
 
+export type RecentLibrary = { path: string; kind: LibraryKind | null }
+
 export type Gallery = { kind: LibraryKind; images: Image[]; categories: Category[]; tags: Tag[] }
 
 export type Detail = {

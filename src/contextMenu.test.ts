@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { imageMenu, parentMoves } from './contextMenu'
 
-const ALL_ON = { count: 1, board: true, similarity: true }
+const ALL_ON = { count: 1, board: true, similarity: true, google: true }
 const CATEGORY = ['category', 'parent'] as const
 
 describe('imageMenu', () => {
@@ -19,6 +19,16 @@ describe('imageMenu', () => {
     ])
   })
 
+  it('画像のライブラリでなければ、Google 画像検索を出さない', () => {
+    expect(imageMenu('gallery', { count: 1, board: false, similarity: false, google: false })).toEqual([
+      ...CATEGORY,
+      'rule',
+      'reveal',
+      'rule',
+      'trash',
+    ])
+  })
+
   it('一覧の複数枚では、1枚にしか効かない Finder で表示と Google 画像検索を出さない', () => {
     expect(imageMenu('gallery', { ...ALL_ON, count: 3 })).toEqual([
       'similar',
@@ -31,7 +41,7 @@ describe('imageMenu', () => {
   })
 
   it('アイデアボードと類似画像検索が OFF なら、その項目と余る区切りを出さない', () => {
-    expect(imageMenu('gallery', { count: 1, board: false, similarity: false })).toEqual([
+    expect(imageMenu('gallery', { count: 1, board: false, similarity: false, google: true })).toEqual([
       ...CATEGORY,
       'rule',
       'reveal',
@@ -39,7 +49,7 @@ describe('imageMenu', () => {
       'rule',
       'trash',
     ])
-    expect(imageMenu('gallery', { count: 2, board: false, similarity: true })).toEqual([
+    expect(imageMenu('gallery', { count: 2, board: false, similarity: true, google: true })).toEqual([
       'similar',
       'rule',
       ...CATEGORY,
